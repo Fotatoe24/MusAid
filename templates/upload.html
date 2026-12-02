@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upload - MusAid</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background: #f5f5f5;
+            padding: 50px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 10px;
+            padding: 40px;
+            margin: 20px 0;
+        }
+        .btn {
+            background: #2196F3;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .btn:hover {
+            background: #1976D2;
+        }
+        .btn-back {
+            background: #666;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            display: inline-block;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📤 Upload Sheet Music</h1>
+        <p>Select an image from your device</p>
+        
+        <div class="upload-area">
+            <form action="/upload" method="POST" enctype="multipart/form-data">
+                <input type="file" name="sheet_music" accept="image/*" required>
+                <br><br>
+                <button type="submit" class="btn">📤 Upload and Scan</button>
+            </form>
+        </div>
+        
+        <a href="{{ url_for('scanner') }}" class="btn-back">← Back to Scanner</a>
+    </div>
+</body>
+</html>

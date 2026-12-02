@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MusAid - Reading your music</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<meta http-equiv="refresh" content="3; url=/result">
+
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        font-family: 'Inter', sans-serif;
+        color: #ffffff;
+        background:
+            radial-gradient(circle at 20% 20%, rgba(107, 63, 160, 0.55), transparent 55%),
+            radial-gradient(circle at 80% 85%, rgba(74, 25, 66, 0.9), transparent 60%),
+            #1a0a1f;
+        overflow: hidden;
+    }
+
+    /* Floating notes in the background */
+    .floating-notes span {
+        position: fixed;
+        bottom: -60px;
+        color: rgba(255, 255, 255, 0.12);
+        font-size: 2rem;
+        animation: float-up 9s linear infinite;
+        pointer-events: none;
+    }
+
+    .floating-notes span:nth-child(1) { left: 8%;  animation-delay: 0s;   font-size: 2.4rem; }
+    .floating-notes span:nth-child(2) { left: 22%; animation-delay: 3s;   font-size: 1.6rem; }
+    .floating-notes span:nth-child(3) { left: 40%; animation-delay: 6s;   font-size: 2rem; }
+    .floating-notes span:nth-child(4) { left: 62%; animation-delay: 1.5s; font-size: 2.6rem; }
+    .floating-notes span:nth-child(5) { left: 78%; animation-delay: 4.5s; font-size: 1.8rem; }
+    .floating-notes span:nth-child(6) { left: 92%; animation-delay: 7.5s; font-size: 2.2rem; }
+
+    @keyframes float-up {
+        0%   { transform: translateY(0) rotate(0deg);      opacity: 0; }
+        10%  { opacity: 1; }
+        90%  { opacity: 1; }
+        100% { transform: translateY(-115vh) rotate(25deg); opacity: 0; }
+    }
+
+    /* Main card */
+    .loading-card {
+        position: relative;
+        width: 100%;
+        max-width: 520px;
+        padding: 40px 32px 32px;
+        border-radius: 24px;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+        text-align: center;
+        animation: card-in 0.5s ease-out both;
+    }
+
+    @keyframes card-in {
+        from { opacity: 0; transform: translateY(16px) scale(0.98); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    .brand {
+        font-family: 'Playfair Display', serif;
+        font-size: 0.95rem;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.6);
+        margin-bottom: 24px;
+    }
+
+    /* Sheet music being scanned */
+    .sheet {
+        position: relative;
+        height: 120px;
+        margin: 0 auto 28px;
+        border-radius: 14px;
+        background: #fdfbff;
+        overflow: hidden;
+        box-shadow: inset 0 0 0 1px rgba(74, 25, 66, 0.08);
+    }
+
+    .sheet svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .sheet .note {
+        fill: #2d1b4e;
+        opacity: 0.25;
+        animation: note-found 3s ease-in-out infinite;
+    }
+
+    .sheet .note-stem {
+        stroke: #2d1b4e;
+        stroke-width: 2;
+        opacity: 0.25;
+        animation: note-found 3s ease-in-out infinite;
+    }
+
+    @keyframes note-found {
+        0%, 100% { opacity: 0.25; fill: #2d1b4e; stroke: #2d1b4e; }
+        8%, 30%  { opacity: 1;    fill: #8a4fd0; stroke: #8a4fd0; }
+    }
+
+    .scan-beam {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -20%;
+        width: 18%;
+        background: linear-gradient(90deg,
+            rgba(138, 79, 208, 0) 0%,
+            rgba(138, 79, 208, 0.25) 70%,
+            rgba(138, 79, 208, 0.9) 100%);
+        border-right: 2px solid #8a4fd0;
+        animation: scan 3s ease-in-out infinite;
+    }
+
+    @keyframes scan {
+        0%   { left: -20%; }
+        100% { left: 102%; }
+    }
+
+    h1 {
+        font-family: 'Playfair Display', serif;
+        font-size: 1.9rem;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+
+    .subtitle {
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 0.98rem;
+        margin-bottom: 26px;
+    }
+
+    .subtitle strong {
+        color: #d9c2f5;
+        font-weight: 600;
+    }
+
+    /* Progress bar */
+    .progress {
+        height: 8px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+        margin-bottom: 24px;
+    }
+
+    .progress-fill {
+        height: 100%;
+        width: 0;
+        border-radius: 99px;
+        background: linear-gradient(90deg, #8a4fd0, #e2b8ff);
+        box-shadow: 0 0 12px rgba(178, 120, 240, 0.8);
+        animation: fill 2.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @keyframes fill {
+        from { width: 4%; }
+        to   { width: 100%; }
+    }
+
+    /* Steps */
+    .steps {
+        list-style: none;
+        text-align: left;
+        display: grid;
+        gap: 10px;
+        max-width: 320px;
+        margin: 0 auto;
+    }
+
+    .steps li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 0.95rem;
+        color: rgba(255, 255, 255, 0.4);
+        transition: color 0.3s ease;
+    }
+
+    .step-icon {
+        flex: 0 0 22px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.7rem;
+        font-weight: 700;
+        transition: all 0.3s ease;
+    }
+
+    .steps li.active {
+        color: #ffffff;
+    }
+
+    .steps li.active .step-icon {
+        border-color: #b278f0;
+        border-top-color: transparent;
+        animation: spin 0.8s linear infinite;
+    }
+
+    .steps li.done {
+        color: rgba(255, 255, 255, 0.75);
+    }
+
+    .steps li.done .step-icon {
+        background: #8a4fd0;
+        border-color: #8a4fd0;
+        animation: none;
+    }
+
+    .steps li.done .step-icon::after {
+        content: "✓";
+        color: #ffffff;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 480px) {
+        .loading-card {
+            padding: 32px 20px 24px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+        }
+
+        .sheet {
+            height: 100px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<div class="floating-notes" aria-hidden="true">
+    <span>♪</span><span>♫</span><span>♩</span><span>♬</span><span>♪</span><span>♫</span>
+</div>
+
+<main class="loading-card" role="status" aria-live="polite">
+
+    <p class="brand">MusAid</p>
+
+    <div class="sheet" aria-hidden="true">
+        <svg viewBox="0 0 400 120" preserveAspectRatio="none">
+            <!-- Staff lines -->
+            <g stroke="#cbb8dc" stroke-width="1.5">
+                <line x1="0" y1="30" x2="400" y2="30"/>
+                <line x1="0" y1="45" x2="400" y2="45"/>
+                <line x1="0" y1="60" x2="400" y2="60"/>
+                <line x1="0" y1="75" x2="400" y2="75"/>
+                <line x1="0" y1="90" x2="400" y2="90"/>
+            </g>
+            <!-- Notes light up as the scan beam passes them -->
+            <g>
+                <line class="note-stem" x1="66"  y1="82" x2="66"  y2="42" style="animation-delay:0.30s"/>
+                <ellipse class="note" cx="60" cy="82" rx="7" ry="5.5" transform="rotate(-20 60 82)" style="animation-delay:0.30s"/>
+
+                <line class="note-stem" x1="116" y1="67" x2="116" y2="27" style="animation-delay:0.75s"/>
+                <ellipse class="note" cx="110" cy="67" rx="7" ry="5.5" transform="rotate(-20 110 67)" style="animation-delay:0.75s"/>
+
+                <line class="note-stem" x1="166" y1="52" x2="166" y2="12" style="animation-delay:1.20s"/>
+                <ellipse class="note" cx="160" cy="52" rx="7" ry="5.5" transform="rotate(-20 160 52)" style="animation-delay:1.20s"/>
+
+                <line class="note-stem" x1="216" y1="60" x2="216" y2="20" style="animation-delay:1.65s"/>
+                <ellipse class="note" cx="210" cy="60" rx="7" ry="5.5" transform="rotate(-20 210 60)" style="animation-delay:1.65s"/>
+
+                <line class="note-stem" x1="266" y1="75" x2="266" y2="35" style="animation-delay:2.10s"/>
+                <ellipse class="note" cx="260" cy="75" rx="7" ry="5.5" transform="rotate(-20 260 75)" style="animation-delay:2.10s"/>
+
+                <line class="note-stem" x1="316" y1="45" x2="316" y2="5"  style="animation-delay:2.55s"/>
+                <ellipse class="note" cx="310" cy="45" rx="7" ry="5.5" transform="rotate(-20 310 45)" style="animation-delay:2.55s"/>
+            </g>
+        </svg>
+        <div class="scan-beam"></div>
+    </div>
+
+    <h1>Reading your music…</h1>
+    <p class="subtitle">
+        AI is detecting the notes. They will play on <strong id="instrumentName">Piano</strong>.
+    </p>
+
+    <div class="progress" aria-hidden="true">
+        <div class="progress-fill"></div>
+    </div>
+
+    <ul class="steps" id="steps">
+        <li><span class="step-icon"></span>Detecting musical symbols</li>
+        <li><span class="step-icon"></span>Finding the staff lines</li>
+        <li><span class="step-icon"></span>Recognizing pitches</li>
+        <li><span class="step-icon"></span>Preparing your result</li>
+    </ul>
+
+</main>
+
+<script>
+    // Show the instrument picked on the home page.
+    (function () {
+        const names = {
+            'piano': 'Piano',
+            'violin': 'Violin',
+            'classical-guitar': 'Classical Guitar'
+        };
+        try {
+            const saved = localStorage.getItem('musaidInstrument');
+            if (names[saved]) {
+                document.getElementById('instrumentName').textContent = names[saved];
+            }
+        } catch (e) {}
+    })();
+
+    // Move through the steps while the page waits for the result.
+    (function () {
+        const steps = document.querySelectorAll('#steps li');
+        const stepTime = 700;
+
+        steps.forEach(function (step, index) {
+            setTimeout(function () {
+                if (index > 0) {
+                    steps[index - 1].classList.remove('active');
+                    steps[index - 1].classList.add('done');
+                }
+                step.classList.add('active');
+            }, index * stepTime);
+        });
+
+        setTimeout(function () {
+            const last = steps[steps.length - 1];
+            last.classList.remove('active');
+            last.classList.add('done');
+        }, steps.length * stepTime);
+    })();
+</script>
+
+</body>
+</html>

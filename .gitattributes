@@ -1,0 +1,12 @@
+# Normalize line endings for text files.
+* text=auto
+
+# Binary files: never change line endings or try to diff them.
+*.pt    binary
+*.wav   binary
+*.mp3   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary

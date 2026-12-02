@@ -1,0 +1,5402 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>MusAid - Your Result</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #f5f1f7;
+            font-family:
+                'Segoe UI',
+                Tahoma,
+                Geneva,
+                Verdana,
+                sans-serif;
+            color: #2d1b4e;
+        }
+
+        /* ====================================================
+           INTERACTIVE SHEET
+           ==================================================== */
+
+        .image-section {
+            width: 100%;
+            margin: 20px 0 30px 0;
+            padding: 18px;
+            background: #fafafa;
+            border-radius: 12px;
+            border: 1px solid #e8e0ed;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .image-scroll-content {
+            width: max-content;
+            min-width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .sheet-interactive-wrapper {
+            position: relative;
+            display: inline-block;
+            width: max-content;
+            height: max-content;
+        }
+
+        .sheet-interactive-wrapper img {
+            display: block;
+            width: auto;
+            max-width: none;
+            height: auto;
+            margin: 0;
+            border-radius: 6px;
+            image-rendering: auto;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        #interaction-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        /*
+         IMPORTANT:
+         The chord button is completely invisible.
+
+         The button will sit DIRECTLY on top of the actual
+         chord in the sheet music.
+
+         Therefore the user clicks the musical chord itself,
+         not a separate visible button or circle.
+        */
+
+        .chord-hotspot {
+            position: absolute;
+            border: 2.5px dashed #8a3ffc;
+            border-radius: 12px;
+            background: rgba(138, 63, 252, 0.10);
+            cursor: pointer;
+            pointer-events: auto;
+            padding: 0;
+            margin: 0;
+            z-index: 5;
+            opacity: 1;
+            box-shadow:
+                0 0 0 2px rgba(255, 255, 255, 0.58);
+            transition:
+                transform 0.15s ease,
+                background 0.15s ease,
+                border-color 0.15s ease;
+        }
+
+        .chord-hotspot:hover,
+        .chord-hotspot:focus-visible {
+            transform: scale(1.05);
+            background: rgba(138, 63, 252, 0.22);
+            border-color: #5b13c9;
+            outline: none;
+        }
+
+        .note-hotspot {
+            position: absolute;
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+            pointer-events: auto;
+            padding: 0;
+            margin: 0;
+            z-index: 6;
+            opacity: 1;
+            outline: none;
+        }
+
+        /*
+           The BUTTON stays larger for easy tapping.
+           This pseudo-element is the only visible part and hugs
+           the detected notehead much more closely.
+        */
+        .note-hotspot::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: var(--marker-width, 18px);
+            height: var(--marker-height, 14px);
+            transform: translate(-50%, -50%);
+            border: 2px solid #8a3ffc;
+            border-radius: 50%;
+            background: rgba(138, 63, 252, 0.12);
+            box-shadow:
+                0 0 0 1.5px rgba(255, 255, 255, 0.95),
+                0 0 6px rgba(138, 63, 252, 0.55);
+            pointer-events: none;
+            transition:
+                transform 0.15s ease,
+                background 0.15s ease,
+                border-color 0.15s ease;
+        }
+
+        /* Flash while the note is playing */
+        .note-hotspot.playing::after {
+            transform:
+                translate(-50%, -50%)
+                scale(1.35);
+            background: rgba(138, 63, 252, 0.55);
+            border-color: #5b13c9;
+            box-shadow:
+                0 0 0 1.5px rgba(255, 255, 255, 0.95),
+                0 0 16px rgba(138, 63, 252, 1);
+        }
+
+        .chord-hotspot.playing {
+            transform: scale(1.08);
+            background: rgba(138, 63, 252, 0.35);
+            border-color: #5b13c9;
+        }
+
+        .note-hotspot:hover::after,
+        .note-hotspot:focus-visible::after {
+            transform:
+                translate(-50%, -50%)
+                scale(1.25);
+            background: rgba(138, 63, 252, 0.28);
+            border-color: #5b13c9;
+            box-shadow:
+                0 0 0 1.5px rgba(255, 255, 255, 0.95),
+                0 0 12px rgba(138, 63, 252, 0.85);
+        }
+
+        /* ====================================================
+           CHORD POPUP
+           ==================================================== */
+
+        .chord-popup-backdrop {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: rgba(20, 14, 30, 0.30);
+            z-index: 1000;
+        }
+
+        .chord-popup-backdrop.show {
+            display: flex;
+        }
+
+        .chord-popup {
+            width: min(340px, 94vw);
+            background: white;
+            border: 1px solid #e8e0ed;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow:
+                0 18px 60px
+                rgba(27, 15, 45, 0.28);
+        }
+
+        .chord-popup-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px 18px;
+            background: #f8f5fa;
+            border-bottom: 1px solid #e8e0ed;
+        }
+
+        .chord-popup-header h3 {
+            margin: 0;
+            color: #4a1942;
+            font-size: 1.15rem;
+        }
+
+        .chord-close {
+            width: 34px;
+            height: 34px;
+            border: none;
+            border-radius: 50%;
+            background: white;
+            color: #4a1942;
+            font-size: 1.2rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .chord-popup-body {
+            padding: 18px;
+        }
+
+        .chord-popup-label {
+            margin: 0 0 10px 0;
+            color: #777;
+            font-size: 0.9rem;
+        }
+
+        .chord-pitches {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .chord-pitch {
+            min-width: 52px;
+            padding: 9px 12px;
+            text-align: center;
+            border-radius: 9px;
+            background: #f4eff7;
+            color: #4a1942;
+            font-size: 1.05rem;
+            font-weight: 800;
+        }
+
+        .play-chord-btn {
+            width: 100%;
+            border: none;
+            border-radius: 9px;
+            padding: 12px 16px;
+            background: #4a1942;
+            color: white;
+            font-size: 0.98rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .play-chord-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .audio-coming-soon {
+            margin: 10px 0 0 0;
+            color: #888;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+
+        .audio-instrument-title {
+            margin: 14px 0 9px 0;
+            color: #777;
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+
+        .audio-instrument-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .instrument-btn {
+            border: 1px solid #d9cce4;
+            border-radius: 9px;
+            padding: 10px 8px;
+            background: white;
+            color: #4a1942;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition:
+                background 0.18s ease,
+                border-color 0.18s ease,
+                transform 0.18s ease;
+        }
+
+        .instrument-btn:hover {
+            transform: translateY(-1px);
+            border-color: #6b3fa0;
+        }
+
+        .instrument-btn.selected {
+            background: #4a1942;
+            border-color: #4a1942;
+            color: white;
+        }
+
+        .chord-pitch {
+            border: 1px solid transparent;
+            cursor: pointer;
+        }
+
+        .chord-pitch:hover,
+        .chord-pitch:focus-visible {
+            border-color: #6b3fa0;
+            outline: none;
+        }
+
+        .audio-status {
+            margin: 9px 0 0 0;
+            color: #777;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+
+        .volume-control {
+            margin: 12px 0 4px 0;
+            padding: 10px 12px;
+            background: #f8f5fa;
+            border: 1px solid #e8e0ed;
+            border-radius: 10px;
+        }
+
+        .volume-label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 7px;
+            color: #4a1942;
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        .volume-slider {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #6b3fa0;
+        }
+
+        .audio-disabled-message {
+            margin: 12px 0 0 0;
+            padding: 10px 12px;
+            background: #f8f5fa;
+            border-radius: 9px;
+            color: #777;
+            font-size: 0.82rem;
+            text-align: center;
+        }
+
+        /* ====================================================
+           SINGLE NOTE AUDIO POPUP
+           ==================================================== */
+
+        .note-popup-backdrop {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: rgba(20, 14, 30, 0.30);
+            z-index: 1001;
+        }
+
+        .note-popup-backdrop.show {
+            display: flex;
+        }
+
+        .note-popup {
+            width: min(340px, 94vw);
+            background: white;
+            border: 1px solid #e8e0ed;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow:
+                0 18px 60px
+                rgba(27, 15, 45, 0.28);
+        }
+
+        .note-popup-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px 18px;
+            background: #f8f5fa;
+            border-bottom: 1px solid #e8e0ed;
+        }
+
+        .note-popup-header h3 {
+            margin: 0;
+            color: #4a1942;
+            font-size: 1.15rem;
+        }
+
+        .note-popup-body {
+            padding: 18px;
+        }
+
+        .single-note-pitch {
+            margin: 0 0 4px 0;
+            color: #4a1942;
+            font-size: 1.8rem;
+            font-weight: 800;
+            text-align: center;
+        }
+
+        @media (max-width: 480px) {
+            .audio-instrument-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+
+        /* ====================================================
+           RESULT PAGE LAYOUT (rs-)
+           ==================================================== */
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            min-height: 100vh;
+            font-family: 'Inter', 'Segoe UI', Tahoma, sans-serif;
+            background:
+                radial-gradient(circle at 0% 0%, rgba(107, 63, 160, 0.10), transparent 40%)
+                fixed,
+                #f5f1f7;
+            color: #2d1b4e;
+        }
+
+        .rs-topbar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px max(16px, calc((100% - 1200px) / 2));
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid #ece3f2;
+        }
+
+        .rs-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #4a1942;
+            text-decoration: none;
+            font-family: 'Playfair Display', serif;
+            font-size: 1.35rem;
+            font-weight: 700;
+        }
+
+        .rs-brand-logo {
+            height: 34px;
+            width: auto;
+        }
+
+        .rs-topbar-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .rs-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 18px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            font-family: inherit;
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+        }
+
+        .rs-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .rs-btn-primary {
+            background: #4a1942;
+            color: #ffffff;
+        }
+
+        .rs-btn-primary:hover {
+            background: #6b3fa0;
+        }
+
+        .rs-btn-ghost {
+            background: #ffffff;
+            color: #4a1942;
+            border-color: #e2d6ea;
+        }
+
+        .rs-btn-ghost:hover {
+            border-color: #6b3fa0;
+        }
+
+        .rs-btn-sm {
+            padding: 7px 14px;
+            font-size: 0.85rem;
+        }
+
+        .rs-page {
+            width: min(1200px, 100%);
+            margin: 0 auto;
+            padding: 28px 16px 60px;
+            display: grid;
+            gap: 18px;
+        }
+
+        .rs-card {
+            background: #ffffff;
+            border: 1px solid #ece3f2;
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 6px 24px rgba(45, 27, 78, 0.06);
+        }
+
+        .rs-card-head {
+            margin-bottom: 14px;
+        }
+
+        .rs-card-title {
+            margin: 0;
+            font-size: 1.1rem;
+            color: #2d1b4e;
+        }
+
+        .rs-card-sub {
+            margin: 4px 0 0;
+            color: #7a6b86;
+            font-size: 0.88rem;
+        }
+
+        /* Hero */
+
+        .rs-hero {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 28px;
+            border-radius: 22px;
+            color: #ffffff;
+            background:
+                radial-gradient(circle at 85% 20%, rgba(226, 184, 255, 0.35), transparent 45%),
+                linear-gradient(135deg, #2d1b4e 0%, #4a1942 55%, #6b3fa0 100%);
+            box-shadow: 0 14px 40px rgba(74, 25, 66, 0.25);
+        }
+
+        .rs-eyebrow {
+            display: inline-block;
+            margin: 0 0 10px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .rs-hero h1 {
+            margin: 0 0 6px;
+            font-family: 'Playfair Display', serif;
+            font-size: 2.2rem;
+            line-height: 1.15;
+            color: #ffffff;
+            text-align: left;
+        }
+
+        .rs-hero-sub {
+            margin: 0;
+            max-width: 460px;
+            color: rgba(255, 255, 255, 0.78);
+            font-size: 0.95rem;
+        }
+
+        .rs-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .rs-stat {
+            min-width: 110px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        .rs-stat-value {
+            display: block;
+            font-size: 1.6rem;
+            font-weight: 700;
+            line-height: 1.1;
+        }
+
+        .rs-stat-value-sm {
+            font-size: 1.05rem;
+            line-height: 1.5;
+        }
+
+        .rs-stat-label {
+            display: block;
+            margin-top: 2px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.78rem;
+        }
+
+        /* Sound picker */
+
+        .rs-sound-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px 16px;
+            padding: 14px 20px;
+        }
+
+        .rs-sound-label {
+            color: #7a6b86;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .rs-segmented {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            padding: 4px;
+            border-radius: 12px;
+            background: #f4eff7;
+        }
+
+        .rs-segmented button {
+            border: none;
+            border-radius: 9px;
+            padding: 8px 14px;
+            background: transparent;
+            color: #4a1942;
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.18s ease, color 0.18s ease;
+        }
+
+        .rs-segmented button:hover {
+            background: rgba(107, 63, 160, 0.1);
+        }
+
+        .rs-segmented button[aria-checked="true"] {
+            background: #4a1942;
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(74, 25, 66, 0.25);
+        }
+
+        .rs-switch {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+            color: #4a1942;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .rs-switch input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+        }
+
+        .rs-switch-track {
+            position: relative;
+            width: 40px;
+            height: 22px;
+            border-radius: 999px;
+            background: #d9cce4;
+            transition: background 0.18s ease;
+        }
+
+        .rs-switch-track::after {
+            content: "";
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            transition: transform 0.18s ease;
+        }
+
+        .rs-switch input:checked + .rs-switch-track {
+            background: #4a1942;
+        }
+
+        .rs-switch input:checked + .rs-switch-track::after {
+            transform: translateX(18px);
+        }
+
+        .rs-switch input:focus-visible + .rs-switch-track {
+            outline: 2px solid #6b3fa0;
+            outline-offset: 2px;
+        }
+
+        .rs-hover-hint {
+            flex-basis: 100%;
+            margin: 0;
+            padding: 8px 12px;
+            border-radius: 10px;
+            background: #f4eff7;
+            color: #6b3fa0;
+            font-size: 0.85rem;
+        }
+
+        /* Touch screens have no hover, so hide the switch there. */
+        @media (hover: none) {
+            .rs-switch,
+            .rs-hover-hint {
+                display: none !important;
+            }
+        }
+
+        .rs-sound-off {
+            margin: 0;
+            color: #9a6a00;
+            font-size: 0.88rem;
+        }
+
+        /* Sheet viewer */
+
+        .rs-sheet-card {
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .rs-sheet-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 20px;
+            border-bottom: 1px solid #ece3f2;
+        }
+
+        .rs-toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .rs-zoom {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid #e2d6ea;
+            border-radius: 999px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        .rs-zoom button {
+            min-width: 38px;
+            height: 34px;
+            padding: 0 10px;
+            border: none;
+            background: transparent;
+            color: #4a1942;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .rs-zoom button:hover {
+            background: #f4eff7;
+        }
+
+        .rs-zoom button:disabled {
+            opacity: 0.35;
+            cursor: default;
+            background: transparent;
+        }
+
+        .rs-zoom .rs-zoom-level {
+            min-width: 64px;
+            font-size: 0.85rem;
+            border-left: 1px solid #ece3f2;
+            border-right: 1px solid #ece3f2;
+        }
+
+        .image-section.rs-sheet-viewer {
+            margin: 0;
+            padding: 16px;
+            border: none;
+            border-radius: 0;
+            background: #faf8fc;
+            max-height: 80vh;
+            overflow: auto;
+        }
+
+        .rs-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 20px;
+            margin: 0;
+            padding: 12px 20px;
+            border-top: 1px solid #ece3f2;
+            color: #7a6b86;
+            font-size: 0.85rem;
+        }
+
+        .rs-legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rs-legend-note {
+            width: 18px;
+            height: 14px;
+            border: 2px solid #8a3ffc;
+            border-radius: 50%;
+            background: rgba(138, 63, 252, 0.12);
+            box-shadow: 0 0 6px rgba(138, 63, 252, 0.55);
+        }
+
+        .rs-legend-chord {
+            width: 18px;
+            height: 18px;
+            border: 2.5px dashed #8a3ffc;
+            border-radius: 5px;
+            background: rgba(138, 63, 252, 0.10);
+        }
+
+        /* Notes list */
+
+        .rs-notes {
+            display: grid;
+            gap: 12px;
+        }
+
+        .rs-staff-row {
+            display: grid;
+            grid-template-columns: 120px 1fr;
+            gap: 12px;
+            align-items: start;
+            padding-top: 12px;
+            border-top: 1px solid #f1ebf5;
+        }
+
+        .rs-staff-row:first-child {
+            padding-top: 0;
+            border-top: none;
+        }
+
+        .rs-staff-name {
+            padding-top: 6px;
+            color: #7a6b86;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .rs-staff-name small {
+            display: block;
+            font-weight: 400;
+        }
+
+        .rs-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .rs-chip {
+            min-width: 44px;
+            padding: 6px 10px;
+            border: 1px solid #e2d6ea;
+            border-radius: 9px;
+            background: #faf8fc;
+            color: #4a1942;
+            font-family: inherit;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+        }
+
+        .rs-chip:hover {
+            border-color: #6b3fa0;
+            transform: translateY(-1px);
+        }
+
+        .rs-chip.rs-chip-chord {
+            border-style: dashed;
+            background: #f4eff7;
+        }
+
+        .rs-chip.playing {
+            background: #4a1942;
+            border-color: #4a1942;
+            color: #ffffff;
+        }
+
+        .rs-chip:disabled {
+            cursor: default;
+            transform: none;
+        }
+
+        /* Technical details */
+
+        .rs-details summary {
+            cursor: pointer;
+            color: #4a1942;
+            font-weight: 600;
+            list-style-position: inside;
+        }
+
+        .rs-details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 10px;
+            margin: 16px 0 0;
+        }
+
+        .rs-details-grid div {
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: #faf8fc;
+            border-left: 3px solid #6b3fa0;
+        }
+
+        .rs-details-grid div.rs-warn {
+            border-left-color: #f0a500;
+        }
+
+        .rs-details-grid dt {
+            color: #7a6b86;
+            font-size: 0.8rem;
+        }
+
+        .rs-details-grid dd {
+            margin: 4px 0 0;
+            font-weight: 700;
+            word-break: break-word;
+        }
+
+        /* Error / empty states */
+
+        .rs-message {
+            max-width: 560px;
+            width: 100%;
+            margin: 40px auto;
+            padding: 40px 28px;
+            text-align: center;
+        }
+
+        .rs-message h2 {
+            margin: 0 0 8px;
+            color: #2d1b4e;
+        }
+
+        .rs-message p {
+            margin: 0 0 18px;
+            color: #6b5d78;
+        }
+
+        .rs-message-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: #f4eff7;
+            color: #6b3fa0;
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .rs-message-error .rs-message-icon {
+            background: #fdecee;
+            color: #c62828;
+        }
+
+        .rs-message-tip {
+            font-size: 0.88rem;
+        }
+
+        @media (max-width: 640px) {
+            .rs-topbar .rs-btn-ghost {
+                display: none;
+            }
+
+            .rs-brand {
+                font-size: 1.15rem;
+            }
+
+            .rs-brand-logo {
+                height: 28px;
+            }
+
+            .rs-page {
+                padding-top: 16px;
+            }
+
+            .rs-hero {
+                padding: 22px 18px;
+            }
+
+            .rs-hero h1 {
+                font-size: 1.7rem;
+            }
+
+            .rs-stats {
+                width: 100%;
+            }
+
+            .rs-stat {
+                flex: 1 1 0;
+                min-width: 0;
+                padding: 10px 12px;
+            }
+
+            .rs-stat-value {
+                font-size: 1.3rem;
+            }
+
+            .rs-stat-value-sm {
+                font-size: 0.9rem;
+            }
+
+            .rs-card {
+                padding: 16px;
+            }
+
+            .rs-sheet-card {
+                padding: 0;
+            }
+
+            .rs-sheet-toolbar,
+            .rs-legend {
+                padding-left: 14px;
+                padding-right: 14px;
+            }
+
+            .image-section.rs-sheet-viewer {
+                padding: 8px;
+                max-height: 70vh;
+            }
+
+            .rs-staff-row {
+                grid-template-columns: 1fr;
+                gap: 6px;
+            }
+
+            .rs-staff-name {
+                padding-top: 0;
+            }
+
+            .rs-staff-name small {
+                display: inline;
+                margin-left: 6px;
+            }
+        }
+
+    </style>
+</head>
+
+<body>
+
+<!-- =========================================================
+     TOP BAR
+     ========================================================= -->
+
+<header class="rs-topbar">
+    <a href="{{ url_for('home') }}" class="rs-brand" aria-label="MusAid home">
+        <img src="{{ url_for('static', filename='images/musaid-logo.png') }}" alt="" class="rs-brand-logo">
+        <span>MusAid</span>
+    </a>
+
+    <nav class="rs-topbar-actions">
+        <a href="{{ url_for('home') }}" class="rs-btn rs-btn-ghost">← Home</a>
+        <a href="{{ url_for('home') }}#scanner" class="rs-btn rs-btn-primary">＋ Scan another</a>
+    </nav>
+</header>
+
+
+<main class="rs-page">
+
+{% if result %}
+
+    {% if result.success %}
+
+        <!-- =====================================================
+             HEADER + QUICK STATS
+             ===================================================== -->
+
+        <section class="rs-hero">
+            <div class="rs-hero-text">
+                <p class="rs-eyebrow">✓ Scan complete</p>
+                <h1>Your sheet is ready</h1>
+                <p class="rs-hero-sub">
+                    Hover over or tap any circled note on the sheet, or any note in the list below, to hear it.
+                </p>
+            </div>
+
+            <div class="rs-stats">
+                <div class="rs-stat">
+                    <span class="rs-stat-value">{{ result.recognized_notes }}</span>
+                    <span class="rs-stat-label">Notes found</span>
+                </div>
+                <div class="rs-stat">
+                    <span class="rs-stat-value">{{ result.staff_count }}</span>
+                    <span class="rs-stat-label">Staffs</span>
+                </div>
+                <div class="rs-stat">
+                    <span class="rs-stat-value rs-stat-value-sm">{{ result.key_signature }}</span>
+                    <span class="rs-stat-label">Key signature</span>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- =====================================================
+             SOUND PICKER
+             ===================================================== -->
+
+        <section class="rs-card rs-sound-bar" id="sound-bar">
+            <span class="rs-sound-label">🔈 Sound</span>
+            <div class="rs-segmented" id="main-instrument-picker" role="radiogroup" aria-label="Main instrument">
+                <button type="button" role="radio" data-instrument="piano">🎹 Piano</button>
+                <button type="button" role="radio" data-instrument="violin">🎻 Violin</button>
+                <button type="button" role="radio" data-instrument="classical-guitar">Classical Guitar</button>
+            </div>
+            <label class="rs-switch" id="hover-play-switch">
+                <input type="checkbox" id="hover-play-toggle" checked>
+                <span class="rs-switch-track" aria-hidden="true"></span>
+                Play on hover
+            </label>
+            <p class="rs-hover-hint" id="hover-unlock-hint" hidden>
+                Click anywhere on the page once to turn on hover sound.
+            </p>
+            <p class="rs-sound-off" id="sound-off-message" hidden>
+                Audio is turned off for camera scans.
+            </p>
+        </section>
+
+
+        <!-- =====================================================
+             INTERACTIVE ANNOTATED SHEET
+             ===================================================== -->
+
+        {% if result.annotated_image %}
+
+            <section class="rs-card rs-sheet-card">
+
+                <div class="rs-sheet-toolbar">
+                    <h2 class="rs-card-title">Annotated sheet</h2>
+
+                    <div class="rs-toolbar-group">
+                        <div class="rs-zoom" role="group" aria-label="Zoom">
+                            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+                            <button type="button" id="zoom-fit" class="rs-zoom-level" aria-label="Fit to screen">Fit</button>
+                            <button type="button" id="zoom-in" aria-label="Zoom in">＋</button>
+                        </div>
+
+                        <a
+                            class="rs-btn rs-btn-ghost rs-btn-sm"
+                            href="{{ url_for('serve_output', filename=result.annotated_image) }}"
+                            download
+                        >⬇ Download</a>
+                    </div>
+                </div>
+
+                <div class="image-section rs-sheet-viewer" id="sheet-viewer">
+
+                    <div class="image-scroll-content">
+
+                        <!--
+                            This wrapper has the exact displayed size of the
+                            annotated sheet. The note and chord hotspots are
+                            positioned inside it, directly over the notes.
+                        -->
+
+                        <div
+                            class="sheet-interactive-wrapper"
+                            id="sheet-interactive-wrapper"
+                        >
+
+                            <img
+                                id="annotated-sheet"
+
+                                src="{{ url_for(
+                                    'serve_output',
+                                    filename=result.annotated_image
+                                ) }}"
+
+                                {% if result.json_file %}
+                                data-json-url="{{ url_for(
+                                    'serve_output',
+                                    filename=result.json_file
+                                ) }}"
+                                {% endif %}
+
+                                alt="Sheet music with the recognized note names"
+                            >
+
+                            <div
+                                id="interaction-layer"
+                                aria-hidden="false"
+                            ></div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <p class="rs-legend">
+                    <span class="rs-legend-item"><span class="rs-legend-note"></span> Hover or tap to play a note</span>
+                    <span class="rs-legend-item"><span class="rs-legend-chord"></span> Hover or tap to play a chord</span>
+                </p>
+
+            </section>
+
+        {% else %}
+
+            <section class="rs-card rs-message rs-message-warning">
+                <h2>⚠️ No annotated image</h2>
+                <p>The notes were recognized, but the annotated sheet could not be created.</p>
+            </section>
+
+        {% endif %}
+
+
+        <!-- =====================================================
+             NOTES LIST (filled in by JavaScript)
+             ===================================================== -->
+
+        <section class="rs-card" id="notes-card" hidden>
+            <div class="rs-card-head">
+                <h2 class="rs-card-title">Notes</h2>
+                <p class="rs-card-sub">In reading order, staff by staff. Tap one to hear it.</p>
+            </div>
+
+            <div class="rs-notes" id="notes-list"></div>
+        </section>
+
+
+        <!-- =====================================================
+             TECHNICAL DETAILS
+             ===================================================== -->
+
+        <details class="rs-card rs-details">
+            <summary>Technical details</summary>
+
+            <dl class="rs-details-grid">
+                <div>
+                    <dt>Recognized notes</dt>
+                    <dd>{{ result.recognized_notes }}</dd>
+                </div>
+                <div>
+                    <dt>Total symbol detections</dt>
+                    <dd>{{ result.total_detections }}</dd>
+                </div>
+                <div>
+                    <dt>Staffs detected</dt>
+                    <dd>{{ result.staff_count }}</dd>
+                </div>
+                <div>
+                    <dt>Key signature</dt>
+                    <dd>{{ result.key_signature }}</dd>
+                </div>
+                <div>
+                    <dt>Written accidentals detected</dt>
+                    <dd>{{ result.written_accidentals }}</dd>
+                </div>
+                <div>
+                    <dt>Written accidentals applied</dt>
+                    <dd>{{ result.accidentals_applied }}</dd>
+                </div>
+                <div class="{% if result.unmatched_accidentals > 0 %}rs-warn{% endif %}">
+                    <dt>Unmatched accidentals</dt>
+                    <dd>{{ result.unmatched_accidentals }}</dd>
+                </div>
+                <div>
+                    <dt>Recognition engine</dt>
+                    <dd>{{ result.model_used }}</dd>
+                </div>
+                {% if result.layout_profile %}
+                <div>
+                    <dt>Automatic layout</dt>
+                    <dd>{{ result.layout_profile }}</dd>
+                </div>
+                {% endif %}
+            </dl>
+        </details>
+
+    {% else %}
+
+        <!-- =====================================================
+             PROCESSING ERROR
+             ===================================================== -->
+
+        <section class="rs-card rs-message rs-message-error">
+            <div class="rs-message-icon">✕</div>
+            <h2>We couldn't read this sheet</h2>
+            <p>{{ result.error }}</p>
+            <p class="rs-message-tip">
+                Try a clearer, straight-on image with good lighting, where the whole page is visible.
+            </p>
+            <a href="{{ url_for('home') }}#scanner" class="rs-btn rs-btn-primary">Try another image</a>
+        </section>
+
+    {% endif %}
+
+{% else %}
+
+    <!-- =========================================================
+         NO RESULT
+         ========================================================= -->
+
+    <section class="rs-card rs-message">
+        <div class="rs-message-icon">♪</div>
+        <h2>No results yet</h2>
+        <p>Upload a sheet-music image first, and the recognized notes will show up here.</p>
+        <a href="{{ url_for('home') }}#scanner" class="rs-btn rs-btn-primary">Upload sheet music</a>
+    </section>
+
+{% endif %}
+
+</main>
+
+
+<!-- =============================================================
+     SINGLE NOTE AUDIO POPUP
+     ============================================================= -->
+
+<div
+    class="note-popup-backdrop"
+    id="note-popup-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+>
+    <div
+        class="note-popup"
+        role="document"
+    >
+        <div class="note-popup-header">
+            <h3>🎵 Recognized Note</h3>
+
+            <button
+                type="button"
+                class="chord-close"
+                id="note-close"
+                aria-label="Close note audio"
+            >
+                ×
+            </button>
+        </div>
+
+        <div class="note-popup-body">
+
+            <div
+                class="single-note-pitch"
+                id="single-note-pitch"
+            >
+                C4
+            </div>
+
+            <p class="audio-instrument-title">
+                Choose an instrument to hear this note:
+            </p>
+
+            <div
+                class="audio-instrument-grid"
+                id="note-instruments"
+            >
+                <button
+                    type="button"
+                    class="instrument-btn"
+                    data-instrument="piano"
+                >
+                    🎹 Piano
+                </button>
+
+                <button
+                    type="button"
+                    class="instrument-btn"
+                    data-instrument="violin"
+                >
+                    🎻 Violin
+                </button>
+
+                <button
+                    type="button"
+                    class="instrument-btn"
+                    data-instrument="classical-guitar"
+                >
+                    Classical Guitar
+                </button>
+            </div>
+
+            <p
+                class="audio-status"
+                id="note-audio-status"
+            >
+                Tap an instrument to play the pitch.
+            </p>
+
+            <div class="volume-control">
+
+                <div class="volume-label-row">
+                    <span>🔊 Volume</span>
+
+                    <span id="note-volume-value">
+                        80%
+                    </span>
+                </div>
+
+                <input
+                    id="note-volume-slider"
+                    class="volume-slider"
+                    type="range"
+                    min="20"
+                    max="100"
+                    step="5"
+                    value="80"
+                    aria-label="Note audio volume"
+                >
+
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- =============================================================
+     CHORD POPUP
+     ============================================================= -->
+
+<div
+    class="chord-popup-backdrop"
+    id="chord-popup-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+>
+    <div
+        class="chord-popup"
+        role="document"
+    >
+        <div class="chord-popup-header">
+
+            <h3>
+                🎵 Chord
+            </h3>
+
+            <button
+                type="button"
+                class="chord-close"
+                id="chord-close"
+                aria-label="Close chord information"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <div class="chord-popup-body">
+
+            <p class="chord-popup-label">
+                Tap any pitch below to hear that chord note individually:
+            </p>
+
+            <div
+                class="chord-pitches"
+                id="chord-pitches"
+            ></div>
+
+            <p class="audio-instrument-title">
+                Choose instrument:
+            </p>
+
+            <div
+                class="audio-instrument-grid"
+                id="chord-instruments"
+            >
+                <button
+                    type="button"
+                    class="instrument-btn"
+                    data-instrument="piano"
+                >
+                    🎹 Piano
+                </button>
+
+                <button
+                    type="button"
+                    class="instrument-btn"
+                    data-instrument="violin"
+                >
+                    🎻 Violin
+                </button>
+
+                <button
+                    type="button"
+                    class="instrument-btn"
+                    data-instrument="classical-guitar"
+                >
+                    Classical Guitar
+                </button>
+            </div>
+
+            <button
+                type="button"
+                class="play-chord-btn"
+                id="play-chord-btn"
+            >
+                🔊 Play Full Chord
+            </button>
+
+            <p
+                class="audio-status"
+                id="chord-audio-status"
+            >
+                Piano selected.
+            </p>
+
+            <div class="volume-control">
+
+                <div class="volume-label-row">
+                    <span>🔊 Volume</span>
+
+                    <span id="chord-volume-value">
+                        80%
+                    </span>
+                </div>
+
+                <input
+                    id="chord-volume-slider"
+                    class="volume-slider"
+                    type="range"
+                    min="20"
+                    max="100"
+                    step="5"
+                    value="80"
+                    aria-label="Chord audio volume"
+                >
+
+            </div>
+
+            <p
+                class="audio-disabled-message"
+                id="camera-audio-disabled"
+                style="display: none;"
+            >
+                Audio is temporarily available for uploaded sheets only.
+            </p>
+
+        </div>
+
+    </div>
+</div>
+
+
+{% if result and result.success and result.json_file %}
+
+<script>
+
+    const sheetImage =
+        document.getElementById(
+            "annotated-sheet"
+        );
+
+    const interactionLayer =
+        document.getElementById(
+            "interaction-layer"
+        );
+
+    const chordPopupBackdrop =
+        document.getElementById(
+            "chord-popup-backdrop"
+        );
+
+    const notePopupBackdrop =
+        document.getElementById(
+            "note-popup-backdrop"
+        );
+
+    const chordPitches =
+        document.getElementById(
+            "chord-pitches"
+        );
+
+    const chordClose =
+        document.getElementById(
+            "chord-close"
+        );
+
+    const noteClose =
+        document.getElementById(
+            "note-close"
+        );
+
+    const playChordButton =
+        document.getElementById(
+            "play-chord-btn"
+        );
+
+    const singleNotePitch =
+        document.getElementById(
+            "single-note-pitch"
+        );
+
+    const noteInstruments =
+        document.getElementById(
+            "note-instruments"
+        );
+
+    const chordInstruments =
+        document.getElementById(
+            "chord-instruments"
+        );
+
+    const noteAudioStatus =
+        document.getElementById(
+            "note-audio-status"
+        );
+
+    const chordAudioStatus =
+        document.getElementById(
+            "chord-audio-status"
+        );
+
+    const cameraAudioDisabled =
+        document.getElementById(
+            "camera-audio-disabled"
+        );
+
+
+    const noteVolumeSlider =
+        document.getElementById(
+            "note-volume-slider"
+        );
+
+    const chordVolumeSlider =
+        document.getElementById(
+            "chord-volume-slider"
+        );
+
+    const noteVolumeValue =
+        document.getElementById(
+            "note-volume-value"
+        );
+
+    const chordVolumeValue =
+        document.getElementById(
+            "chord-volume-value"
+        );
+
+    const jsonUrl =
+        sheetImage
+            ? sheetImage.dataset.jsonUrl
+            : null;
+
+
+    let musaidData = null;
+
+    let activeChord = null;
+
+    let activeNote = null;
+
+    /* Main instrument picked on the home page (saved in the browser).
+       Falls back to piano if nothing was picked. */
+    function getMainInstrument() {
+
+        const allowed = [
+            "piano",
+            "violin",
+            "classical-guitar"
+        ];
+
+        try {
+
+            const saved =
+                localStorage.getItem(
+                    "musaidInstrument"
+                );
+
+            if (
+                allowed.includes(
+                    saved
+                )
+            ) {
+
+                return saved;
+            }
+        }
+
+        catch (error) {}
+
+        return "piano";
+    }
+
+    let mainInstrument =
+        getMainInstrument();
+
+    let selectedChordInstrument =
+        mainInstrument;
+
+    let audioContext = null;
+
+    let audioEnabledForResult =
+        true;
+
+
+    let masterVolume =
+        0.80;
+
+
+    /* =========================================================
+       RESULT SOURCE CHECK
+       ========================================================= */
+
+    function isCameraResult() {
+
+        if (
+            !musaidData
+        ) {
+
+            return false;
+        }
+
+        const sourceImage =
+            String(
+                musaidData.source_image
+                ||
+                ""
+            ).toLowerCase();
+
+        /*
+         Custom MusAid camera captures are uploaded with the
+         filename "musaid_scanned_sheet.jpg".
+
+         Normal file uploads keep their original filename.
+        */
+        return sourceImage.includes(
+            "musaid_scanned_sheet"
+        );
+    }
+
+
+    /* =========================================================
+       AUDIO CONTEXT
+       ========================================================= */
+
+    function getAudioContext() {
+
+        if (
+            !audioContext
+        ) {
+
+            const AudioContextClass =
+                window.AudioContext
+                ||
+                window.webkitAudioContext;
+
+            if (
+                !AudioContextClass
+            ) {
+
+                throw new Error(
+                    "Web Audio is not supported in this browser."
+                );
+            }
+
+            audioContext =
+                new AudioContextClass();
+        }
+
+        if (
+            audioContext.state
+            ===
+            "suspended"
+        ) {
+
+            audioContext.resume();
+        }
+
+        return audioContext;
+    }
+
+
+    /* =========================================================
+       PITCH → FREQUENCY
+       ========================================================= */
+
+    function pitchToFrequency(
+        pitch
+    ) {
+
+        const normalized =
+            String(
+                pitch
+            )
+            .trim()
+            .replace(
+                /♯/g,
+                "#"
+            )
+            .replace(
+                /♭/g,
+                "b"
+            );
+
+        const match =
+            normalized.match(
+                /^([A-Ga-g])([#b]?)(-?\d+)$/
+            );
+
+        if (
+            !match
+        ) {
+
+            return null;
+        }
+
+        const letter =
+            match[1].toUpperCase();
+
+        const accidental =
+            match[2];
+
+        const octave =
+            parseInt(
+                match[3],
+                10
+            );
+
+        const semitoneMap = {
+            C: 0,
+            D: 2,
+            E: 4,
+            F: 5,
+            G: 7,
+            A: 9,
+            B: 11
+        };
+
+        let semitone =
+            semitoneMap[
+                letter
+            ];
+
+        if (
+            accidental === "#"
+        ) {
+
+            semitone += 1;
+        }
+
+        else if (
+            accidental === "b"
+        ) {
+
+            semitone -= 1;
+        }
+
+        const midi =
+            (
+                octave + 1
+            )
+            *
+            12
+            +
+            semitone;
+
+        return (
+            440
+            *
+            Math.pow(
+                2,
+                (
+                    midi - 69
+                )
+                /
+                12
+            )
+        );
+    }
+
+
+    /* =========================================================
+       SYNTHESIZED INSTRUMENT VOICES
+       =========================================================
+       Piano uses real WAV samples from static/audio/piano.
+       Violin uses real WAV samples from static/audio/violin.
+       Classical Guitar uses real WAV samples from static/audio/guitar/.
+       ========================================================= */
+
+    function createOscillatorVoice(
+        context,
+        frequency,
+        startTime,
+        duration,
+        options
+    ) {
+
+        const oscillator =
+            context.createOscillator();
+
+        const gain =
+            context.createGain();
+
+        oscillator.type =
+            options.type;
+
+        oscillator.frequency.setValueAtTime(
+            frequency
+            *
+            options.multiplier,
+            startTime
+        );
+
+        gain.gain.setValueAtTime(
+            0.0001,
+            startTime
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+            Math.max(
+                0.0002,
+                options.peak
+            ),
+            startTime
+            +
+            options.attack
+        );
+
+        if (
+            options.sustain > 0
+        ) {
+
+            gain.gain.exponentialRampToValueAtTime(
+                Math.max(
+                    0.0002,
+                    options.sustain
+                ),
+                startTime
+                +
+                Math.max(
+                    options.attack + 0.03,
+                    duration * 0.45
+                )
+            );
+        }
+
+        gain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            startTime
+            +
+            duration
+        );
+
+        oscillator.connect(
+            gain
+        );
+
+        oscillator.start(
+            startTime
+        );
+
+        oscillator.stop(
+            startTime
+            +
+            duration
+            +
+            0.05
+        );
+
+        return {
+            oscillator,
+            gain
+        };
+    }
+
+
+    function playPianoLike(
+        frequency,
+        startTime,
+        volumeScale
+    ) {
+
+        const context =
+            getAudioContext();
+
+        const master =
+            context.createGain();
+
+        master.gain.setValueAtTime(
+            0.26
+            *
+            volumeScale
+            *
+            masterVolume,
+            startTime
+        );
+
+        master.connect(
+            context.destination
+        );
+
+        const voices = [
+            {
+                type: "sine",
+                multiplier: 1,
+                peak: 0.95,
+                sustain: 0.18,
+                attack: 0.006
+            },
+            {
+                type: "sine",
+                multiplier: 2,
+                peak: 0.26,
+                sustain: 0.035,
+                attack: 0.004
+            },
+            {
+                type: "triangle",
+                multiplier: 3,
+                peak: 0.10,
+                sustain: 0.015,
+                attack: 0.003
+            }
+        ];
+
+        voices.forEach(
+            function(
+                options
+            ) {
+
+                const voice =
+                    createOscillatorVoice(
+                        context,
+                        frequency,
+                        startTime,
+                        1.35,
+                        options
+                    );
+
+                voice.gain.connect(
+                    master
+                );
+            }
+        );
+    }
+
+
+    function playViolinLike(
+        frequency,
+        startTime,
+        volumeScale
+    ) {
+
+        const context =
+            getAudioContext();
+
+        const master =
+            context.createGain();
+
+        master.gain.setValueAtTime(
+            0.18
+            *
+            volumeScale
+            *
+            masterVolume,
+            startTime
+        );
+
+        const filter =
+            context.createBiquadFilter();
+
+        filter.type =
+            "lowpass";
+
+        filter.frequency.setValueAtTime(
+            3600,
+            startTime
+        );
+
+        filter.Q.setValueAtTime(
+            0.7,
+            startTime
+        );
+
+        master.connect(
+            filter
+        );
+
+        filter.connect(
+            context.destination
+        );
+
+        const oscillator =
+            context.createOscillator();
+
+        oscillator.type =
+            "sawtooth";
+
+        oscillator.frequency.setValueAtTime(
+            frequency,
+            startTime
+        );
+
+        const voiceGain =
+            context.createGain();
+
+        voiceGain.gain.setValueAtTime(
+            0.0001,
+            startTime
+        );
+
+        voiceGain.gain.exponentialRampToValueAtTime(
+            0.80,
+            startTime + 0.09
+        );
+
+        voiceGain.gain.setValueAtTime(
+            0.72,
+            startTime + 0.55
+        );
+
+        voiceGain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            startTime + 1.45
+        );
+
+        const vibrato =
+            context.createOscillator();
+
+        const vibratoGain =
+            context.createGain();
+
+        vibrato.frequency.setValueAtTime(
+            5.2,
+            startTime
+        );
+
+        vibratoGain.gain.setValueAtTime(
+            7,
+            startTime
+        );
+
+        vibrato.connect(
+            vibratoGain
+        );
+
+        vibratoGain.connect(
+            oscillator.detune
+        );
+
+        oscillator.connect(
+            voiceGain
+        );
+
+        voiceGain.connect(
+            master
+        );
+
+        oscillator.start(
+            startTime
+        );
+
+        vibrato.start(
+            startTime
+        );
+
+        oscillator.stop(
+            startTime + 1.5
+        );
+
+        vibrato.stop(
+            startTime + 1.5
+        );
+    }
+
+
+    function playClassicalGuitarLike(
+        frequency,
+        startTime,
+        volumeScale
+    ) {
+
+        const context =
+            getAudioContext();
+
+        /*
+         Classical / nylon-string style:
+         - fast finger-pluck attack
+         - warm fundamental
+         - soft upper harmonic
+         - tiny pluck-noise transient
+         - longer natural decay
+
+         This intentionally sounds different from the piano voice.
+        */
+
+        const master =
+            context.createGain();
+
+        master.gain.setValueAtTime(
+            0.28
+            *
+            volumeScale
+            *
+            masterVolume,
+            startTime
+        );
+
+        const bodyFilter =
+            context.createBiquadFilter();
+
+        bodyFilter.type =
+            "lowpass";
+
+        bodyFilter.frequency.setValueAtTime(
+            2300,
+            startTime
+        );
+
+        bodyFilter.Q.setValueAtTime(
+            0.8,
+            startTime
+        );
+
+        master.connect(
+            bodyFilter
+        );
+
+        bodyFilter.connect(
+            context.destination
+        );
+
+
+        // Warm nylon-string fundamental.
+        const fundamental =
+            context.createOscillator();
+
+        fundamental.type =
+            "triangle";
+
+        fundamental.frequency.setValueAtTime(
+            frequency,
+            startTime
+        );
+
+        const fundamentalGain =
+            context.createGain();
+
+        fundamentalGain.gain.setValueAtTime(
+            0.0001,
+            startTime
+        );
+
+        fundamentalGain.gain.exponentialRampToValueAtTime(
+            0.95,
+            startTime + 0.006
+        );
+
+        fundamentalGain.gain.exponentialRampToValueAtTime(
+            0.18,
+            startTime + 0.28
+        );
+
+        fundamentalGain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            startTime + 1.55
+        );
+
+        fundamental.connect(
+            fundamentalGain
+        );
+
+        fundamentalGain.connect(
+            master
+        );
+
+
+        // Soft upper harmonic.
+        const harmonic =
+            context.createOscillator();
+
+        harmonic.type =
+            "sine";
+
+        harmonic.frequency.setValueAtTime(
+            frequency * 2,
+            startTime
+        );
+
+        const harmonicGain =
+            context.createGain();
+
+        harmonicGain.gain.setValueAtTime(
+            0.0001,
+            startTime
+        );
+
+        harmonicGain.gain.exponentialRampToValueAtTime(
+            0.20,
+            startTime + 0.004
+        );
+
+        harmonicGain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            startTime + 0.48
+        );
+
+        harmonic.connect(
+            harmonicGain
+        );
+
+        harmonicGain.connect(
+            master
+        );
+
+
+        // Short finger-pluck transient.
+        const noiseLength =
+            Math.max(
+                1,
+                Math.floor(
+                    context.sampleRate * 0.03
+                )
+            );
+
+        const noiseBuffer =
+            context.createBuffer(
+                1,
+                noiseLength,
+                context.sampleRate
+            );
+
+        const noiseData =
+            noiseBuffer.getChannelData(
+                0
+            );
+
+        for (
+            let index = 0;
+            index < noiseLength;
+            index++
+        ) {
+
+            const envelope =
+                1
+                -
+                index
+                /
+                noiseLength;
+
+            noiseData[index] =
+                (
+                    Math.random() * 2 - 1
+                )
+                *
+                envelope
+                *
+                0.38;
+        }
+
+        const noiseSource =
+            context.createBufferSource();
+
+        noiseSource.buffer =
+            noiseBuffer;
+
+        const noiseFilter =
+            context.createBiquadFilter();
+
+        noiseFilter.type =
+            "bandpass";
+
+        noiseFilter.frequency.setValueAtTime(
+            Math.min(
+                3600,
+                Math.max(
+                    800,
+                    frequency * 4
+                )
+            ),
+            startTime
+        );
+
+        noiseFilter.Q.setValueAtTime(
+            0.9,
+            startTime
+        );
+
+        const noiseGain =
+            context.createGain();
+
+        noiseGain.gain.setValueAtTime(
+            0.18,
+            startTime
+        );
+
+        noiseGain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            startTime + 0.05
+        );
+
+        noiseSource.connect(
+            noiseFilter
+        );
+
+        noiseFilter.connect(
+            noiseGain
+        );
+
+        noiseGain.connect(
+            master
+        );
+
+        fundamental.start(
+            startTime
+        );
+
+        harmonic.start(
+            startTime
+        );
+
+        noiseSource.start(
+            startTime
+        );
+
+        fundamental.stop(
+            startTime + 1.6
+        );
+
+        harmonic.stop(
+            startTime + 0.52
+        );
+
+        noiseSource.stop(
+            startTime + 0.06
+        );
+    }
+
+    /* =========================================================
+   REAL PIANO SAMPLE PLAYBACK
+   =========================================================
+   Uses WAV files in /static/audio/piano/.
+   Iowa black-key filenames use flats, so MusAid sharp names
+   are converted automatically to their enharmonic filenames.
+   ========================================================= */
+
+function normalizePianoPitch(pitch) {
+    return String(pitch)
+        .trim()
+        .replace(/♯/g, "#")
+        .replace(/♭/g, "b");
+}
+
+function pianoPitchToFilenamePitch(pitch) {
+    const normalizedPitch = normalizePianoPitch(pitch);
+    const match = normalizedPitch.match(/^([A-Ga-g])([#b]?)(-?\d+)$/);
+
+    if (!match) {
+        return null;
+    }
+
+    const letter = match[1].toUpperCase();
+    const accidental = match[2];
+    const octave = parseInt(match[3], 10);
+
+    if (accidental !== "#") {
+        return letter + accidental + octave;
+    }
+
+    const sharpToFlat = {
+        C: "Db",
+        D: "Eb",
+        F: "Gb",
+        G: "Ab",
+        A: "Bb"
+    };
+
+    if (sharpToFlat[letter]) {
+        return sharpToFlat[letter] + octave;
+    }
+
+    if (letter === "E") {
+        return "F" + octave;
+    }
+
+    if (letter === "B") {
+        return "C" + (octave + 1);
+    }
+
+    return letter + accidental + octave;
+}
+
+function playRealPiano(
+    pitch,
+    delaySeconds = 0,
+    volumeScale = 1
+) {
+    const filenamePitch = pianoPitchToFilenamePitch(pitch);
+
+    if (!filenamePitch) {
+        console.warn("Could not create piano filename for:", pitch);
+        return false;
+    }
+
+    const filename = filenamePitch + ".wav";
+
+    const audioUrl =
+        "/static/audio/piano/"
+        + encodeURIComponent(filename)
+        + "?v=2";
+
+    console.log(
+        "Loading real piano sample:",
+        pitch,
+        "→",
+        filename
+    );
+
+    const audio = new Audio(audioUrl);
+    audio.preload = "auto";
+
+    const pianoVolumeBoost =
+        1.8;
+
+    audio.volume = Math.max(
+        0,
+        Math.min(
+            1,
+            masterVolume
+            *
+            volumeScale
+            *
+            pianoVolumeBoost
+        )
+    );
+
+    audio.addEventListener(
+        "error",
+        function() {
+            console.error(
+                "Could not load piano sample:",
+                audioUrl,
+                audio.error
+            );
+        }
+    );
+
+    const playSample = function() {
+        audio.currentTime = 0;
+
+        audio.play().catch(
+            function(error) {
+                console.error(
+                    "Piano sample playback failed:",
+                    error
+                );
+            }
+        );
+    };
+
+    if (delaySeconds > 0) {
+        setTimeout(playSample, delaySeconds * 1000);
+    } else {
+        playSample();
+    }
+
+    return true;
+}
+
+
+/* =========================================================
+   REAL VIOLIN SAMPLE PLAYBACK
+   ========================================================= */
+
+const violinSampleMap = {
+    // G3 - B3
+    "G3":  "G3.wav",
+    "G#3": "Ab3.wav",
+    "Ab3": "Ab3.wav",
+    "A3":  "A3.wav",
+    "A#3": "Bb3.wav",
+    "Bb3": "Bb3.wav",
+    "B3":  "B3.wav",
+
+    // C4 - B4
+    "C4":  "C4.wav",
+    "C#4": "Db4.wav",
+    "Db4": "Db4.wav",
+    "D4":  "D4.wav",
+    "D#4": "Eb4.wav",
+    "Eb4": "Eb4.wav",
+    "E4":  "E4.wav",
+    "F4":  "F4.wav",
+    "F#4": "Gb4.wav",
+    "Gb4": "Gb4.wav",
+    "G4":  "G4.wav",
+    "G#4": "Ab4.wav",
+    "Ab4": "Ab4.wav",
+    "A4":  "A4.wav",
+    "A#4": "Bb4.wav",
+    "Bb4": "Bb4.wav",
+    "B4":  "B4.wav",
+
+    // C5 - B5
+    "C5":  "C5.wav",
+    "C#5": "Db5.wav",
+    "Db5": "Db5.wav",
+    "D5":  "D5.wav",
+    "D#5": "Eb5.wav",
+    "Eb5": "Eb5.wav",
+    "E5":  "E5.wav",
+    "F5":  "F5.wav",
+    "F#5": "Gb5.wav",
+    "Gb5": "Gb5.wav",
+    "G5":  "G5.wav",
+    "G#5": "Ab5.wav",
+    "Ab5": "Ab5.wav",
+    "A5":  "A5.wav",
+    "A#5": "Bb5.wav",
+    "Bb5": "Bb5.wav",
+    "B5":  "B5.wav",
+
+    // C6 - B6
+    "C6":  "C6.wav",
+    "C#6": "Db6.wav",
+    "Db6": "Db6.wav",
+    "D6":  "D6.wav",
+    "D#6": "Eb6.wav",
+    "Eb6": "Eb6.wav",
+    "E6":  "E6.wav",
+    "F6":  "F6.wav",
+    "F#6": "Gb6.wav",
+    "Gb6": "Gb6.wav",
+    "G6":  "G6.wav",
+    "G#6": "Ab6.wav",
+    "Ab6": "Ab6.wav",
+    "A6":  "A6.wav",
+    "A#6": "Bb6.wav",
+    "Bb6": "Bb6.wav",
+    "B6":  "B6.wav",
+
+    // C7 - E7
+    "C7":  "C7.wav",
+    "C#7": "Db7.wav",
+    "Db7": "Db7.wav",
+    "D7":  "D7.wav",
+    "D#7": "Eb7.wav",
+    "Eb7": "Eb7.wav",
+    "E7":  "E7.wav"
+};
+
+
+function normalizeViolinPitch(
+    pitch
+) {
+
+    return String(
+        pitch
+    )
+        .trim()
+        .replace(
+            /♯/g,
+            "#"
+        )
+        .replace(
+            /♭/g,
+            "b"
+        );
+}
+
+
+function playRealViolin(
+    pitch,
+    delaySeconds = 0,
+    volumeScale = 1
+) {
+
+    const normalizedPitch =
+        normalizeViolinPitch(
+            pitch
+        );
+
+    const filename =
+        violinSampleMap[
+            normalizedPitch
+        ];
+
+    if (
+        !filename
+    ) {
+
+        console.warn(
+            "No violin sample available for:",
+            normalizedPitch
+        );
+
+        return false;
+    }
+
+    const audioUrl =
+        "/static/audio/violin/"
+        +
+        encodeURIComponent(
+            filename
+        )
+        +
+        "?v=1";
+
+    console.log(
+        "Loading real violin sample:",
+        normalizedPitch,
+        audioUrl
+    );
+
+    const audio =
+        new Audio(
+            audioUrl
+        );
+
+    audio.preload =
+        "auto";
+
+    audio.volume =
+        Math.max(
+            0,
+            Math.min(
+                1,
+                masterVolume
+                *
+                volumeScale
+            )
+        );
+
+    audio.addEventListener(
+        "error",
+        function() {
+
+            console.error(
+                "Could not load violin sample:",
+                audioUrl,
+                audio.error
+            );
+        }
+    );
+
+    const playSample =
+        function() {
+
+            audio.play()
+                .catch(
+                    function(error) {
+
+                        console.error(
+                            "Violin sample playback failed:",
+                            error
+                        );
+                    }
+                );
+        };
+
+    if (
+        delaySeconds > 0
+    ) {
+
+        setTimeout(
+            playSample,
+            delaySeconds * 1000
+        );
+    }
+
+    else {
+
+        playSample();
+    }
+
+    return true;
+}
+
+
+    /* =========================================================
+       REAL CLASSICAL GUITAR SAMPLE PLAYBACK
+       =========================================================
+       Uses the split University of Iowa mf guitar samples in
+       /static/audio/guitar/.
+
+       The generated guitar filenames use flats for black keys,
+       so MusAid sharp names are converted to enharmonic flats.
+       ========================================================= */
+
+    function normalizeGuitarPitch(
+        pitch
+    ) {
+
+        return String(
+            pitch
+        )
+            .trim()
+            .replace(
+                /♯/g,
+                "#"
+            )
+            .replace(
+                /♭/g,
+                "b"
+            );
+    }
+
+
+    function guitarPitchToFilenamePitch(
+        pitch
+    ) {
+
+        const normalizedPitch =
+            normalizeGuitarPitch(
+                pitch
+            );
+
+        const match =
+            normalizedPitch.match(
+                /^([A-Ga-g])([#b]?)(-?\d+)$/
+            );
+
+        if (
+            !match
+        ) {
+
+            return null;
+        }
+
+        const letter =
+            match[1].toUpperCase();
+
+        const accidental =
+            match[2];
+
+        const octave =
+            parseInt(
+                match[3],
+                10
+            );
+
+
+        if (
+            accidental !== "#"
+        ) {
+
+            return (
+                letter
+                +
+                accidental
+                +
+                octave
+            );
+        }
+
+
+        const sharpToFlat = {
+            C: "Db",
+            D: "Eb",
+            F: "Gb",
+            G: "Ab",
+            A: "Bb"
+        };
+
+
+        if (
+            sharpToFlat[
+                letter
+            ]
+        ) {
+
+            return (
+                sharpToFlat[
+                    letter
+                ]
+                +
+                octave
+            );
+        }
+
+
+        if (
+            letter === "E"
+        ) {
+
+            return (
+                "F"
+                +
+                octave
+            );
+        }
+
+
+        if (
+            letter === "B"
+        ) {
+
+            return (
+                "C"
+                +
+                (
+                    octave + 1
+                )
+            );
+        }
+
+
+        return (
+            letter
+            +
+            accidental
+            +
+            octave
+        );
+    }
+
+
+    function playRealClassicalGuitar(
+        pitch,
+        delaySeconds = 0,
+        volumeScale = 1
+    ) {
+
+        const filenamePitch =
+            guitarPitchToFilenamePitch(
+                pitch
+            );
+
+        if (
+            !filenamePitch
+        ) {
+
+            console.warn(
+                "Could not create guitar filename for:",
+                pitch
+            );
+
+            return false;
+        }
+
+
+        /*
+         The converted guitar library currently covers the
+         chromatic range E2 through B5.
+        */
+
+        const frequency =
+            pitchToFrequency(
+                filenamePitch
+            );
+
+        const minimumFrequency =
+            pitchToFrequency(
+                "E2"
+            );
+
+        const maximumFrequency =
+            pitchToFrequency(
+                "B5"
+            );
+
+        if (
+            !frequency
+            ||
+            frequency < minimumFrequency
+            ||
+            frequency > maximumFrequency
+        ) {
+
+            console.warn(
+                "No real guitar sample available for:",
+                pitch
+            );
+
+            return false;
+        }
+
+
+        const filename =
+            filenamePitch
+            +
+            ".wav";
+
+        const audioUrl =
+            "/static/audio/guitar/"
+            +
+            encodeURIComponent(
+                filename
+            )
+            +
+            "?v=1";
+
+
+        console.log(
+            "Loading real classical guitar sample:",
+            pitch,
+            "→",
+            filename
+        );
+
+
+        const audio =
+            new Audio(
+                audioUrl
+            );
+
+        audio.preload =
+            "auto";
+
+
+        /*
+         Keep the real recording natural. The existing MusAid
+         master-volume slider still controls the output.
+        */
+
+        audio.volume =
+            Math.max(
+                0,
+                Math.min(
+                    1,
+                    masterVolume
+                    *
+                    volumeScale
+                )
+            );
+
+
+        audio.addEventListener(
+            "error",
+            function() {
+
+                console.error(
+                    "Could not load guitar sample:",
+                    audioUrl,
+                    audio.error
+                );
+            }
+        );
+
+
+        const playSample =
+            function() {
+
+                audio.currentTime =
+                    0;
+
+                audio.play()
+                    .catch(
+                        function(
+                            error
+                        ) {
+
+                            console.error(
+                                "Guitar sample playback failed:",
+                                error
+                            );
+                        }
+                    );
+            };
+
+
+        if (
+            delaySeconds > 0
+        ) {
+
+            setTimeout(
+                playSample,
+                delaySeconds * 1000
+            );
+        }
+
+        else {
+
+            playSample();
+        }
+
+
+        return true;
+    }
+
+
+    function playPitch(
+        pitch,
+        instrument,
+        delaySeconds = 0,
+        volumeScale = 1
+    ) {
+
+        if (
+            !audioEnabledForResult
+        ) {
+
+            return false;
+        }
+
+        const frequency =
+            pitchToFrequency(
+                pitch
+            );
+
+        if (
+            !frequency
+        ) {
+
+            console.warn(
+                "Could not convert pitch to frequency:",
+                pitch
+            );
+
+            return false;
+        }
+
+        const context =
+            getAudioContext();
+
+        const startTime =
+            context.currentTime
+            +
+            0.025
+            +
+            delaySeconds;
+
+        if (
+            instrument === "violin"
+        ) {
+
+            return playRealViolin(
+                pitch,
+                delaySeconds,
+                volumeScale
+            );
+        }
+
+        else if (
+            instrument === "classical-guitar"
+        ) {
+
+            return playRealClassicalGuitar(
+                pitch,
+                delaySeconds,
+                volumeScale
+            );
+        }
+
+        else if (
+            instrument === "piano"
+        ) {
+
+            return playRealPiano(
+                pitch,
+                delaySeconds,
+                volumeScale
+            );
+        }
+
+        else {
+
+            playPianoLike(
+                frequency,
+                startTime,
+                volumeScale
+            );
+        }
+
+        return true;
+    }
+
+
+    function playChord(
+        pitches,
+        instrument
+    ) {
+
+        if (
+            !Array.isArray(
+                pitches
+            )
+            ||
+            pitches.length === 0
+        ) {
+
+            return;
+        }
+
+        const validPitches =
+            pitches.filter(
+                pitch =>
+                    pitchToFrequency(
+                        pitch
+                    )
+            );
+
+        if (
+            validPitches.length === 0
+        ) {
+
+            return;
+        }
+
+        const volumeScale =
+            Math.min(
+                1,
+                1
+                /
+                Math.sqrt(
+                    validPitches.length
+                )
+                *
+                1.3
+            );
+
+        validPitches.forEach(
+            function(
+                pitch
+            ) {
+
+                playPitch(
+                    pitch,
+                    instrument,
+                    0,
+                    volumeScale
+                );
+            }
+        );
+    }
+
+
+    /* =========================================================
+       INSTRUMENT UI
+       ========================================================= */
+
+    function setSelectedInstrumentButtons(
+        container,
+        instrument
+    ) {
+
+        if (
+            !container
+        ) {
+
+            return;
+        }
+
+        container
+            .querySelectorAll(
+                ".instrument-btn"
+            )
+            .forEach(
+                function(
+                    button
+                ) {
+
+                    button.classList.toggle(
+                        "selected",
+                        button.dataset.instrument
+                        ===
+                        instrument
+                    );
+                }
+            );
+    }
+
+
+    /* =========================================================
+       SHARED VOLUME CONTROL
+       ========================================================= */
+
+    function setMasterVolumeFromPercent(
+        percent
+    ) {
+
+        const safePercent =
+            Math.max(
+                20,
+                Math.min(
+                    100,
+                    Number(
+                        percent
+                    )
+                )
+            );
+
+        masterVolume =
+            safePercent
+            /
+            100;
+
+        if (
+            noteVolumeSlider
+        ) {
+
+            noteVolumeSlider.value =
+                String(
+                    safePercent
+                );
+        }
+
+        if (
+            chordVolumeSlider
+        ) {
+
+            chordVolumeSlider.value =
+                String(
+                    safePercent
+                );
+        }
+
+        if (
+            noteVolumeValue
+        ) {
+
+            noteVolumeValue.textContent =
+                safePercent
+                +
+                "%";
+        }
+
+        if (
+            chordVolumeValue
+        ) {
+
+            chordVolumeValue.textContent =
+                safePercent
+                +
+                "%";
+        }
+    }
+
+
+    if (
+        noteVolumeSlider
+    ) {
+
+        noteVolumeSlider.addEventListener(
+            "input",
+            function() {
+
+                setMasterVolumeFromPercent(
+                    noteVolumeSlider.value
+                );
+            }
+        );
+    }
+
+
+    if (
+        chordVolumeSlider
+    ) {
+
+        chordVolumeSlider.addEventListener(
+            "input",
+            function() {
+
+                setMasterVolumeFromPercent(
+                    chordVolumeSlider.value
+                );
+            }
+        );
+    }
+
+
+    setMasterVolumeFromPercent(
+        80
+    );
+
+
+    /* =========================================================
+       SINGLE NOTE POPUP
+       ========================================================= */
+
+    function openNotePopup(
+        note
+    ) {
+
+        if (
+            !audioEnabledForResult
+        ) {
+
+            return;
+        }
+
+        activeNote =
+            note;
+
+        singleNotePitch.textContent =
+            note.pitch
+            ||
+            "Unknown";
+
+        noteAudioStatus.textContent =
+            "Tap an instrument to play the pitch.";
+
+        notePopupBackdrop.classList.add(
+            "show"
+        );
+
+        notePopupBackdrop.setAttribute(
+            "aria-hidden",
+            "false"
+        );
+
+        /* Play the note right away with the main instrument.
+           The other instrument buttons can still be tapped. */
+        const mainButton =
+            noteInstruments
+                ? noteInstruments.querySelector(
+                    '.instrument-btn[data-instrument="'
+                    +
+                    mainInstrument
+                    +
+                    '"]'
+                )
+                : null;
+
+        if (
+            mainButton
+        ) {
+
+            mainButton.click();
+        }
+    }
+
+
+    function closeNotePopup() {
+
+        activeNote =
+            null;
+
+        notePopupBackdrop.classList.remove(
+            "show"
+        );
+
+        notePopupBackdrop.setAttribute(
+            "aria-hidden",
+            "true"
+        );
+    }
+
+
+    /* =========================================================
+       CHORD POPUP
+       ========================================================= */
+
+    function openChordPopup(
+        chord
+    ) {
+
+        activeChord =
+            chord;
+
+        chordPitches.innerHTML =
+            "";
+
+        chord.pitches.forEach(
+            function(
+                pitch
+            ) {
+
+                const pitchButton =
+                    document.createElement(
+                        "button"
+                    );
+
+                pitchButton.type =
+                    "button";
+
+                pitchButton.className =
+                    "chord-pitch";
+
+                pitchButton.textContent =
+                    pitch;
+
+                pitchButton.setAttribute(
+                    "aria-label",
+                    "Play "
+                    +
+                    pitch
+                );
+
+                pitchButton.addEventListener(
+                    "click",
+                    function() {
+
+                        if (
+                            !audioEnabledForResult
+                        ) {
+
+                            return;
+                        }
+
+                        playPitch(
+                            pitch,
+                            selectedChordInstrument
+                        );
+
+                        chordAudioStatus.textContent =
+                            selectedChordInstrument
+                                .charAt(0)
+                                .toUpperCase()
+                            +
+                            selectedChordInstrument.slice(1)
+                            +
+                            " playing "
+                            +
+                            pitch
+                            +
+                            ".";
+                    }
+                );
+
+                chordPitches.appendChild(
+                    pitchButton
+                );
+            }
+        );
+
+        if (
+            audioEnabledForResult
+        ) {
+
+            chordInstruments.style.display =
+                "grid";
+
+            playChordButton.style.display =
+                "block";
+
+            cameraAudioDisabled.style.display =
+                "none";
+
+            chordAudioStatus.style.display =
+                "block";
+
+            setSelectedInstrumentButtons(
+                chordInstruments,
+                selectedChordInstrument
+            );
+        }
+
+        else {
+
+            chordInstruments.style.display =
+                "none";
+
+            playChordButton.style.display =
+                "none";
+
+            chordAudioStatus.style.display =
+                "none";
+
+            cameraAudioDisabled.style.display =
+                "block";
+        }
+
+        chordPopupBackdrop.classList.add(
+            "show"
+        );
+
+        chordPopupBackdrop.setAttribute(
+            "aria-hidden",
+            "false"
+        );
+    }
+
+
+    function closeChordPopup() {
+
+        activeChord =
+            null;
+
+        chordPopupBackdrop.classList.remove(
+            "show"
+        );
+
+        chordPopupBackdrop.setAttribute(
+            "aria-hidden",
+            "true"
+        );
+    }
+
+
+    /* =========================================================
+       BUILD CLICKABLE NOTE + CHORD HOTSPOTS
+       ========================================================= */
+
+    function buildInteractionHotspots() {
+
+        if (
+            !musaidData
+            ||
+            !sheetImage
+            ||
+            !interactionLayer
+        ) {
+
+            return;
+        }
+
+        interactionLayer.innerHTML =
+            "";
+
+        const naturalWidth =
+            sheetImage.naturalWidth;
+
+        const naturalHeight =
+            sheetImage.naturalHeight;
+
+        const displayedWidth =
+            sheetImage.clientWidth;
+
+        const displayedHeight =
+            sheetImage.clientHeight;
+
+        if (
+            naturalWidth <= 0
+            ||
+            naturalHeight <= 0
+            ||
+            displayedWidth <= 0
+            ||
+            displayedHeight <= 0
+        ) {
+
+            return;
+        }
+
+        const scaleX =
+            displayedWidth
+            /
+            naturalWidth;
+
+        const scaleY =
+            displayedHeight
+            /
+            naturalHeight;
+
+        interactionLayer.style.width =
+            displayedWidth
+            +
+            "px";
+
+        interactionLayer.style.height =
+            displayedHeight
+            +
+            "px";
+
+
+        /* -----------------------------------------------------
+           INDIVIDUAL NOTES
+           -----------------------------------------------------
+           Chord members are handled by the chord popup so their
+           overlapping notehead hotspots do not fight each other.
+        */
+
+        if (
+            audioEnabledForResult
+            &&
+            Array.isArray(
+                musaidData.notes
+            )
+        ) {
+
+            musaidData.notes.forEach(
+                function(
+                    note
+                ) {
+
+                    if (
+                        note.is_chord_member
+                    ) {
+
+                        return;
+                    }
+
+                    if (
+                        !Array.isArray(
+                            note.bbox
+                        )
+                        ||
+                        note.bbox.length !== 4
+                    ) {
+
+                        return;
+                    }
+
+                    const [
+                        x1,
+                        y1,
+                        x2,
+                        y2
+                    ] = note.bbox;
+
+                    const button =
+                        document.createElement(
+                            "button"
+                        );
+
+                    button.type =
+                        "button";
+
+                    button.className =
+                        "note-hotspot";
+
+                    const rawWidth =
+                        Math.max(
+                            1,
+                            x2 - x1
+                        )
+                        *
+                        scaleX;
+
+                    const rawHeight =
+                        Math.max(
+                            1,
+                            y2 - y1
+                        )
+                        *
+                        scaleY;
+
+                    /*
+                       Keep an easy tap target, but draw a separate
+                       notehead-sized visual marker inside it.
+                    */
+                    const clickableWidth =
+                        Math.max(
+                            28,
+                            rawWidth + 16
+                        );
+
+                    const clickableHeight =
+                        Math.max(
+                            28,
+                            rawHeight + 16
+                        );
+
+                    /* The ring sits around the notehead (not on it),
+                       so the black notehead does not hide it. */
+                    const markerWidth =
+                        Math.max(
+                            16,
+                            Math.min(
+                                32,
+                                rawWidth + 9
+                            )
+                        );
+
+                    const markerHeight =
+                        Math.max(
+                            12,
+                            Math.min(
+                                24,
+                                rawHeight + 8
+                            )
+                        );
+
+                    const centerX =
+                        (
+                            (
+                                x1 + x2
+                            )
+                            /
+                            2
+                        )
+                        *
+                        scaleX;
+
+                    const centerY =
+                        (
+                            (
+                                y1 + y2
+                            )
+                            /
+                            2
+                        )
+                        *
+                        scaleY;
+
+                    button.style.left =
+                        (
+                            centerX
+                            -
+                            clickableWidth / 2
+                        )
+                        +
+                        "px";
+
+                    button.style.top =
+                        (
+                            centerY
+                            -
+                            clickableHeight / 2
+                        )
+                        +
+                        "px";
+
+                    button.style.width =
+                        clickableWidth
+                        +
+                        "px";
+
+                    button.style.height =
+                        clickableHeight
+                        +
+                        "px";
+
+                    button.style.setProperty(
+                        "--marker-width",
+                        markerWidth
+                        +
+                        "px"
+                    );
+
+                    button.style.setProperty(
+                        "--marker-height",
+                        markerHeight
+                        +
+                        "px"
+                    );
+
+                    button.setAttribute(
+                        "aria-label",
+                        "Play note "
+                        +
+                        (
+                            note.pitch
+                            ||
+                            "Unknown"
+                        )
+                    );
+
+                    button.addEventListener(
+                        "click",
+                        function(
+                            event
+                        ) {
+
+                            event.preventDefault();
+
+                            event.stopPropagation();
+
+                            playFromClick(
+                                button,
+                                [note.pitch]
+                            );
+                        }
+                    );
+
+                    attachHoverPlay(
+                        button,
+                        [note.pitch]
+                    );
+
+                    interactionLayer.appendChild(
+                        button
+                    );
+                }
+            );
+        }
+
+
+        /* -----------------------------------------------------
+           CHORDS
+           ----------------------------------------------------- */
+
+        if (
+            Array.isArray(
+                musaidData.chords
+            )
+        ) {
+
+            musaidData.chords.forEach(
+                function(
+                    chord
+                ) {
+
+                    const clickableBox =
+                        (
+                            Array.isArray(
+                                chord.bbox
+                            )
+                            &&
+                            chord.bbox.length === 4
+                        )
+                            ? chord.bbox
+                            : chord.hotspot_bbox;
+
+                    if (
+                        !Array.isArray(
+                            clickableBox
+                        )
+                        ||
+                        clickableBox.length !== 4
+                    ) {
+
+                        return;
+                    }
+
+                    const [
+                        x1,
+                        y1,
+                        x2,
+                        y2
+                    ] = clickableBox;
+
+                    const button =
+                        document.createElement(
+                            "button"
+                        );
+
+                    button.type =
+                        "button";
+
+                    button.className =
+                        "chord-hotspot";
+
+                    button.style.left =
+                        (
+                            x1
+                            *
+                            scaleX
+                        )
+                        +
+                        "px";
+
+                    button.style.top =
+                        (
+                            y1
+                            *
+                            scaleY
+                        )
+                        +
+                        "px";
+
+                    button.style.width =
+                        Math.max(
+                            18,
+                            (
+                                x2 - x1
+                            )
+                            *
+                            scaleX
+                        )
+                        +
+                        "px";
+
+                    button.style.height =
+                        Math.max(
+                            18,
+                            (
+                                y2 - y1
+                            )
+                            *
+                            scaleY
+                        )
+                        +
+                        "px";
+
+                    button.setAttribute(
+                        "aria-label",
+                        "Chord: "
+                        +
+                        chord.pitches.join(
+                            ", "
+                        )
+                    );
+
+                    button.addEventListener(
+                        "click",
+                        function(
+                            event
+                        ) {
+
+                            event.preventDefault();
+
+                            event.stopPropagation();
+
+                            playFromClick(
+                                button,
+                                chord.pitches
+                            );
+                        }
+                    );
+
+                    attachHoverPlay(
+                        button,
+                        chord.pitches
+                    );
+
+                    interactionLayer.appendChild(
+                        button
+                    );
+                }
+            );
+        }
+
+
+        console.log(
+            "MusAid interaction hotspots created."
+        );
+    }
+
+
+    /* =========================================================
+       NOTE INSTRUMENT BUTTONS
+       ========================================================= */
+
+    if (
+        noteInstruments
+    ) {
+
+        noteInstruments
+            .querySelectorAll(
+                ".instrument-btn"
+            )
+            .forEach(
+                function(
+                    button
+                ) {
+
+                    button.addEventListener(
+                        "click",
+                        function() {
+
+                            if (
+                                !activeNote
+                            ) {
+
+                                return;
+                            }
+
+                            const instrument =
+                                button.dataset.instrument;
+
+                            setSelectedInstrumentButtons(
+                                noteInstruments,
+                                instrument
+                            );
+
+                            const played =
+                                playPitch(
+                                    activeNote.pitch,
+                                    instrument
+                                );
+
+                            if (
+                                played
+                            ) {
+
+                                noteAudioStatus.textContent =
+                                    button.textContent.trim()
+                                    +
+                                    " playing "
+                                    +
+                                    activeNote.pitch
+                                    +
+                                    ".";
+                            }
+
+                            else if (
+                                instrument === "violin"
+                            ) {
+
+                                noteAudioStatus.textContent =
+                                    "Violin sample unavailable for "
+                                    +
+                                    activeNote.pitch
+                                    +
+                                    " in the current sulA test set.";
+                            }
+
+                            else {
+
+                                noteAudioStatus.textContent =
+                                    "Could not play "
+                                    +
+                                    activeNote.pitch
+                                    +
+                                    ".";
+                            }
+                        }
+                    );
+                }
+            );
+    }
+
+
+    /* =========================================================
+       CHORD INSTRUMENT BUTTONS
+       ========================================================= */
+
+    if (
+        chordInstruments
+    ) {
+
+        chordInstruments
+            .querySelectorAll(
+                ".instrument-btn"
+            )
+            .forEach(
+                function(
+                    button
+                ) {
+
+                    button.addEventListener(
+                        "click",
+                        function() {
+
+                            selectedChordInstrument =
+                                button.dataset.instrument;
+
+                            setSelectedInstrumentButtons(
+                                chordInstruments,
+                                selectedChordInstrument
+                            );
+
+                            chordAudioStatus.textContent =
+                                button.textContent.trim()
+                                +
+                                " selected. Tap a note or Play Full Chord.";
+                        }
+                    );
+                }
+            );
+    }
+
+
+    /* =========================================================
+       PLAY FULL CHORD
+       ========================================================= */
+
+    if (
+        playChordButton
+    ) {
+
+        playChordButton.addEventListener(
+            "click",
+            function() {
+
+                if (
+                    !activeChord
+                    ||
+                    !audioEnabledForResult
+                ) {
+
+                    return;
+                }
+
+                playChord(
+                    activeChord.pitches,
+                    selectedChordInstrument
+                );
+
+                chordAudioStatus.textContent =
+                    selectedChordInstrument
+                        .charAt(0)
+                        .toUpperCase()
+                    +
+                    selectedChordInstrument.slice(1)
+                    +
+                    " playing full chord.";
+            }
+        );
+    }
+
+
+    /* =========================================================
+       LOAD RESULT JSON
+       ========================================================= */
+
+    async function loadInteractionData() {
+
+        if (
+            !jsonUrl
+            ||
+            jsonUrl === "undefined"
+            ||
+            jsonUrl.endsWith(
+                "/undefined"
+            )
+        ) {
+
+            console.error(
+                "MusAid JSON URL is missing."
+            );
+
+            return;
+        }
+
+        try {
+
+            const response =
+                await fetch(
+                    jsonUrl,
+                    {
+                        cache:
+                            "no-store"
+                    }
+                );
+
+            if (
+                !response.ok
+            ) {
+
+                throw new Error(
+                    "Could not load MusAid JSON."
+                );
+            }
+
+            musaidData =
+                await response.json();
+
+            audioEnabledForResult =
+                !isCameraResult();
+
+            console.log(
+                "MusAid JSON loaded:",
+                musaidData
+            );
+
+            console.log(
+                "Audio enabled for this result:",
+                audioEnabledForResult
+            );
+
+            buildInteractionHotspots();
+
+            afterResultDataLoaded();
+
+        }
+
+        catch (
+            error
+        ) {
+
+            console.error(
+                "MusAid interaction error:",
+                error
+            );
+        }
+    }
+
+
+    /* =========================================================
+       CLOSE POPUPS
+       ========================================================= */
+
+    if (
+        chordClose
+    ) {
+
+        chordClose.addEventListener(
+            "click",
+            closeChordPopup
+        );
+    }
+
+    if (
+        noteClose
+    ) {
+
+        noteClose.addEventListener(
+            "click",
+            closeNotePopup
+        );
+    }
+
+    if (
+        chordPopupBackdrop
+    ) {
+
+        chordPopupBackdrop.addEventListener(
+            "click",
+            function(
+                event
+            ) {
+
+                if (
+                    event.target
+                    ===
+                    chordPopupBackdrop
+                ) {
+
+                    closeChordPopup();
+                }
+            }
+        );
+    }
+
+    if (
+        notePopupBackdrop
+    ) {
+
+        notePopupBackdrop.addEventListener(
+            "click",
+            function(
+                event
+            ) {
+
+                if (
+                    event.target
+                    ===
+                    notePopupBackdrop
+                ) {
+
+                    closeNotePopup();
+                }
+            }
+        );
+    }
+
+
+    document.addEventListener(
+        "keydown",
+        function(
+            event
+        ) {
+
+            if (
+                event.key
+                ===
+                "Escape"
+            ) {
+
+                closeChordPopup();
+
+                closeNotePopup();
+            }
+        }
+    );
+
+
+    /* =========================================================
+       MAIN INSTRUMENT PICKER (top of page)
+       ========================================================= */
+
+    const instrumentPicker =
+        document.getElementById(
+            "main-instrument-picker"
+        );
+
+    function showMainInstrument() {
+
+        if (
+            !instrumentPicker
+        ) {
+
+            return;
+        }
+
+        instrumentPicker
+            .querySelectorAll(
+                "button"
+            )
+            .forEach(
+                function(
+                    button
+                ) {
+
+                    button.setAttribute(
+                        "aria-checked",
+                        String(
+                            button.dataset.instrument
+                            ===
+                            mainInstrument
+                        )
+                    );
+                }
+            );
+    }
+
+    if (
+        instrumentPicker
+    ) {
+
+        instrumentPicker
+            .querySelectorAll(
+                "button"
+            )
+            .forEach(
+                function(
+                    button
+                ) {
+
+                    button.addEventListener(
+                        "click",
+                        function() {
+
+                            mainInstrument =
+                                button.dataset.instrument;
+
+                            selectedChordInstrument =
+                                mainInstrument;
+
+                            try {
+
+                                localStorage.setItem(
+                                    "musaidInstrument",
+                                    mainInstrument
+                                );
+                            }
+
+                            catch (error) {}
+
+                            showMainInstrument();
+                        }
+                    );
+                }
+            );
+
+        showMainInstrument();
+    }
+
+
+    /* =========================================================
+       ZOOM
+       =========================================================
+       Zoom is relative to "fit": the sheet's width when it
+       fits the viewer. After each change the hotspots are
+       rebuilt so they stay on top of the notes.
+    */
+
+    const sheetViewer =
+        document.getElementById(
+            "sheet-viewer"
+        );
+
+    const zoomInButton =
+        document.getElementById(
+            "zoom-in"
+        );
+
+    const zoomOutButton =
+        document.getElementById(
+            "zoom-out"
+        );
+
+    const zoomFitButton =
+        document.getElementById(
+            "zoom-fit"
+        );
+
+    const ZOOM_LEVELS =
+        [1, 1.25, 1.5, 2, 2.5, 3];
+
+    let zoomIndex =
+        0;
+
+    function getFitWidth() {
+
+        if (
+            !sheetImage
+            ||
+            !sheetViewer
+            ||
+            !sheetImage.naturalWidth
+        ) {
+
+            return 0;
+        }
+
+        const viewerStyle =
+            getComputedStyle(
+                sheetViewer
+            );
+
+        const available =
+            sheetViewer.clientWidth
+            -
+            parseFloat(viewerStyle.paddingLeft)
+            -
+            parseFloat(viewerStyle.paddingRight);
+
+        return Math.max(
+            200,
+            Math.min(
+                sheetImage.naturalWidth,
+                available
+            )
+        );
+    }
+
+    function applyZoom() {
+
+        const fitWidth =
+            getFitWidth();
+
+        if (
+            !fitWidth
+        ) {
+
+            return;
+        }
+
+        const zoom =
+            ZOOM_LEVELS[
+                zoomIndex
+            ];
+
+        sheetImage.style.width =
+            Math.round(
+                fitWidth
+                *
+                zoom
+            )
+            +
+            "px";
+
+        if (
+            zoomFitButton
+        ) {
+
+            zoomFitButton.textContent =
+                zoom === 1
+                    ? "Fit"
+                    : Math.round(zoom * 100) + "%";
+        }
+
+        if (
+            zoomOutButton
+        ) {
+
+            zoomOutButton.disabled =
+                zoomIndex === 0;
+        }
+
+        if (
+            zoomInButton
+        ) {
+
+            zoomInButton.disabled =
+                zoomIndex === ZOOM_LEVELS.length - 1;
+        }
+
+        if (
+            musaidData
+        ) {
+
+            buildInteractionHotspots();
+        }
+    }
+
+    function changeZoom(
+        newIndex
+    ) {
+
+        if (
+            !sheetViewer
+        ) {
+
+            return;
+        }
+
+        /* Keep the same spot of the sheet in the middle. */
+        const centerX =
+            (sheetViewer.scrollLeft + sheetViewer.clientWidth / 2)
+            /
+            Math.max(1, sheetViewer.scrollWidth);
+
+        const centerY =
+            (sheetViewer.scrollTop + sheetViewer.clientHeight / 2)
+            /
+            Math.max(1, sheetViewer.scrollHeight);
+
+        zoomIndex =
+            Math.max(
+                0,
+                Math.min(
+                    ZOOM_LEVELS.length - 1,
+                    newIndex
+                )
+            );
+
+        applyZoom();
+
+        sheetViewer.scrollLeft =
+            centerX * sheetViewer.scrollWidth
+            -
+            sheetViewer.clientWidth / 2;
+
+        sheetViewer.scrollTop =
+            centerY * sheetViewer.scrollHeight
+            -
+            sheetViewer.clientHeight / 2;
+    }
+
+    if (
+        zoomInButton
+    ) {
+
+        zoomInButton.addEventListener(
+            "click",
+            function() {
+
+                changeZoom(
+                    zoomIndex + 1
+                );
+            }
+        );
+    }
+
+    if (
+        zoomOutButton
+    ) {
+
+        zoomOutButton.addEventListener(
+            "click",
+            function() {
+
+                changeZoom(
+                    zoomIndex - 1
+                );
+            }
+        );
+    }
+
+    if (
+        zoomFitButton
+    ) {
+
+        zoomFitButton.addEventListener(
+            "click",
+            function() {
+
+                changeZoom(
+                    0
+                );
+            }
+        );
+    }
+
+    if (
+        sheetImage
+    ) {
+
+        if (
+            sheetImage.complete
+            &&
+            sheetImage.naturalWidth > 0
+        ) {
+
+            applyZoom();
+        }
+
+        else {
+
+            sheetImage.addEventListener(
+                "load",
+                applyZoom,
+                {
+                    once:
+                        true
+                }
+            );
+        }
+
+        /* Runs before the hotspot rebuild further below. */
+        window.addEventListener(
+            "resize",
+            applyZoom
+        );
+    }
+
+
+    /* =========================================================
+       PLAY ON HOVER
+       =========================================================
+       With a mouse, resting on a note (sheet or list) plays it
+       with the main instrument. Touch screens have no hover,
+       so they keep using taps.
+
+       Browsers block sound until the visitor has clicked or
+       pressed a key on the page once, so a hint is shown until
+       that happens.
+    */
+
+    const HOVER_DELAY_MS =
+        90;
+
+    const hoverToggle =
+        document.getElementById(
+            "hover-play-toggle"
+        );
+
+    const hoverHint =
+        document.getElementById(
+            "hover-unlock-hint"
+        );
+
+    let hoverPlayEnabled =
+        true;
+
+    try {
+
+        hoverPlayEnabled =
+            localStorage.getItem(
+                "musaidHoverPlay"
+            )
+            !==
+            "off";
+    }
+
+    catch (error) {}
+
+    function audioUnlocked() {
+
+        if (
+            navigator.userActivation
+        ) {
+
+            return navigator.userActivation.hasBeenActive;
+        }
+
+        return Boolean(
+            audioContext
+            &&
+            audioContext.state === "running"
+        );
+    }
+
+    function updateHoverHint() {
+
+        if (
+            !hoverHint
+        ) {
+
+            return;
+        }
+
+        hoverHint.hidden =
+            !hoverPlayEnabled
+            ||
+            !audioEnabledForResult
+            ||
+            audioUnlocked();
+    }
+
+    function unlockAudio() {
+
+        try {
+
+            getAudioContext();
+        }
+
+        catch (error) {}
+
+        updateHoverHint();
+    }
+
+    ["pointerdown", "keydown"].forEach(
+        function(
+            type
+        ) {
+
+            document.addEventListener(
+                type,
+                unlockAudio,
+                {
+                    capture: true
+                }
+            );
+        }
+    );
+
+    if (
+        hoverToggle
+    ) {
+
+        hoverToggle.checked =
+            hoverPlayEnabled;
+
+        hoverToggle.addEventListener(
+            "change",
+            function() {
+
+                hoverPlayEnabled =
+                    hoverToggle.checked;
+
+                try {
+
+                    localStorage.setItem(
+                        "musaidHoverPlay",
+                        hoverPlayEnabled ? "on" : "off"
+                    );
+                }
+
+                catch (error) {}
+
+                updateHoverHint();
+            }
+        );
+    }
+
+    updateHoverHint();
+
+    /* Plays one note (or a chord) with the main instrument and
+       briefly highlights the element that triggered it. */
+    function playPitchesFrom(
+        element,
+        pitches
+    ) {
+
+        if (
+            !audioEnabledForResult
+        ) {
+
+            return;
+        }
+
+        const validPitches =
+            (pitches || []).filter(Boolean);
+
+        if (
+            validPitches.length === 0
+        ) {
+
+            return;
+        }
+
+        if (
+            validPitches.length > 1
+        ) {
+
+            playChord(
+                validPitches,
+                mainInstrument
+            );
+        }
+
+        else {
+
+            playPitch(
+                validPitches[0],
+                mainInstrument
+            );
+        }
+
+        element.dataset.lastPlayed =
+            String(
+                Date.now()
+            );
+
+        if (
+            element.classList.contains("rs-chip")
+        ) {
+
+            flashChip(
+                element
+            );
+        }
+
+        else {
+
+            element.classList.add(
+                "playing"
+            );
+
+            setTimeout(
+                function() {
+
+                    element.classList.remove(
+                        "playing"
+                    );
+                },
+                450
+            );
+        }
+    }
+
+    /* Click/tap on a note or chord on the sheet: play it right
+       away. If hover just played it, don't play it twice. */
+    function playFromClick(
+        element,
+        pitches
+    ) {
+
+        const lastPlayed =
+            Number(
+                element.dataset.lastPlayed
+                ||
+                0
+            );
+
+        if (
+            Date.now() - lastPlayed < 700
+        ) {
+
+            return;
+        }
+
+        playPitchesFrom(
+            element,
+            pitches
+        );
+    }
+
+    function attachHoverPlay(
+        element,
+        pitches
+    ) {
+
+        let hoverTimer =
+            null;
+
+        element.addEventListener(
+            "pointerenter",
+            function(
+                event
+            ) {
+
+                if (
+                    event.pointerType !== "mouse"
+                    ||
+                    !hoverPlayEnabled
+                    ||
+                    !audioEnabledForResult
+                    ||
+                    !audioUnlocked()
+                ) {
+
+                    return;
+                }
+
+                clearTimeout(
+                    hoverTimer
+                );
+
+                /* A short delay so sweeping the mouse across
+                   the sheet does not fire every note at once. */
+                hoverTimer =
+                    setTimeout(
+                        function() {
+
+                            playPitchesFrom(
+                                element,
+                                pitches
+                            );
+                        },
+                        HOVER_DELAY_MS
+                    );
+            }
+        );
+
+        element.addEventListener(
+            "pointerleave",
+            function() {
+
+                clearTimeout(
+                    hoverTimer
+                );
+            }
+        );
+    }
+
+
+    /* =========================================================
+       NOTES LIST
+       ========================================================= */
+
+    function flashChip(
+        chip
+    ) {
+
+        chip.classList.add(
+            "playing"
+        );
+
+        setTimeout(
+            function() {
+
+                chip.classList.remove(
+                    "playing"
+                );
+            },
+            450
+        );
+    }
+
+    function renderNotesList() {
+
+        const notesCard =
+            document.getElementById(
+                "notes-card"
+            );
+
+        const notesList =
+            document.getElementById(
+                "notes-list"
+            );
+
+        if (
+            !notesCard
+            ||
+            !notesList
+            ||
+            !musaidData
+            ||
+            !Array.isArray(musaidData.notes)
+            ||
+            musaidData.notes.length === 0
+        ) {
+
+            return;
+        }
+
+        /* Group notes by staff, left to right. Notes that
+           belong to the same chord become one chip. */
+        const staffs =
+            new Map();
+
+        musaidData.notes.forEach(
+            function(
+                note
+            ) {
+
+                const staffNumber =
+                    note.staff_number || 0;
+
+                if (
+                    !staffs.has(staffNumber)
+                ) {
+
+                    staffs.set(
+                        staffNumber,
+                        {
+                            clef: note.clef || "",
+                            items: [],
+                            chords: new Map()
+                        }
+                    );
+                }
+
+                const staff =
+                    staffs.get(staffNumber);
+
+                const x =
+                    Number(
+                        note.source_center_x
+                        ??
+                        note.center_x
+                        ??
+                        0
+                    );
+
+                if (
+                    note.is_chord_member
+                    &&
+                    note.chord_id
+                ) {
+
+                    if (
+                        !staff.chords.has(note.chord_id)
+                    ) {
+
+                        const chordItem = {
+                            type: "chord",
+                            x: x,
+                            pitches: []
+                        };
+
+                        staff.chords.set(
+                            note.chord_id,
+                            chordItem
+                        );
+
+                        staff.items.push(
+                            chordItem
+                        );
+                    }
+
+                    const chordItem =
+                        staff.chords.get(note.chord_id);
+
+                    chordItem.pitches.push(
+                        note.pitch
+                    );
+
+                    chordItem.x =
+                        Math.min(chordItem.x, x);
+                }
+
+                else {
+
+                    staff.items.push(
+                        {
+                            type: "note",
+                            x: x,
+                            pitches: [note.pitch]
+                        }
+                    );
+                }
+            }
+        );
+
+        notesList.innerHTML =
+            "";
+
+        Array.from(
+            staffs.keys()
+        )
+            .sort(
+                function(a, b) {
+                    return a - b;
+                }
+            )
+            .forEach(
+                function(
+                    staffNumber
+                ) {
+
+                    const staff =
+                        staffs.get(staffNumber);
+
+                    staff.items.sort(
+                        function(a, b) {
+                            return a.x - b.x;
+                        }
+                    );
+
+                    const row =
+                        document.createElement("div");
+
+                    row.className =
+                        "rs-staff-row";
+
+                    const name =
+                        document.createElement("div");
+
+                    name.className =
+                        "rs-staff-name";
+
+                    name.textContent =
+                        "Staff " + staffNumber;
+
+                    if (
+                        staff.clef
+                    ) {
+
+                        const clef =
+                            document.createElement("small");
+
+                        clef.textContent =
+                            staff.clef;
+
+                        name.appendChild(clef);
+                    }
+
+                    const chips =
+                        document.createElement("div");
+
+                    chips.className =
+                        "rs-chips";
+
+                    staff.items.forEach(
+                        function(
+                            item
+                        ) {
+
+                            const chip =
+                                document.createElement("button");
+
+                            chip.type =
+                                "button";
+
+                            chip.className =
+                                item.type === "chord"
+                                    ? "rs-chip rs-chip-chord"
+                                    : "rs-chip";
+
+                            chip.textContent =
+                                item.pitches.join(" · ");
+
+                            chip.setAttribute(
+                                "aria-label",
+                                (item.type === "chord" ? "Play chord " : "Play ")
+                                +
+                                item.pitches.join(", ")
+                            );
+
+                            if (
+                                !audioEnabledForResult
+                            ) {
+
+                                chip.disabled = true;
+                            }
+
+                            chip.addEventListener(
+                                "click",
+                                function() {
+
+                                    if (
+                                        !audioEnabledForResult
+                                    ) {
+
+                                        return;
+                                    }
+
+                                    if (
+                                        item.type === "chord"
+                                    ) {
+
+                                        playChord(
+                                            item.pitches,
+                                            mainInstrument
+                                        );
+                                    }
+
+                                    else {
+
+                                        playPitch(
+                                            item.pitches[0],
+                                            mainInstrument
+                                        );
+                                    }
+
+                                    flashChip(chip);
+                                }
+                            );
+
+                            attachHoverPlay(
+                                chip,
+                                item.pitches
+                            );
+
+                            chips.appendChild(chip);
+                        }
+                    );
+
+                    row.appendChild(name);
+                    row.appendChild(chips);
+                    notesList.appendChild(row);
+                }
+            );
+
+        notesCard.hidden =
+            false;
+    }
+
+    function afterResultDataLoaded() {
+
+        renderNotesList();
+
+        const soundOff =
+            document.getElementById(
+                "sound-off-message"
+            );
+
+        if (
+            !audioEnabledForResult
+        ) {
+
+            if (soundOff) soundOff.hidden = false;
+            if (instrumentPicker) instrumentPicker.hidden = true;
+
+            const hoverSwitch =
+                document.getElementById(
+                    "hover-play-switch"
+                );
+
+            if (hoverSwitch) hoverSwitch.hidden = true;
+        }
+
+        updateHoverHint();
+    }
+
+
+    /* =========================================================
+       LOAD WHEN IMAGE IS READY
+       ========================================================= */
+
+    if (
+        sheetImage
+    ) {
+
+        if (
+            sheetImage.complete
+            &&
+            sheetImage.naturalWidth > 0
+        ) {
+
+            loadInteractionData();
+
+        }
+
+        else {
+
+            sheetImage.addEventListener(
+                "load",
+                loadInteractionData,
+                {
+                    once:
+                        true
+                }
+            );
+        }
+    }
+
+
+    /* =========================================================
+       REBUILD HOTSPOTS IF WINDOW SIZE CHANGES
+       ========================================================= */
+
+    window.addEventListener(
+        "resize",
+        function() {
+
+            if (
+                musaidData
+            ) {
+
+                buildInteractionHotspots();
+            }
+        }
+    );
+
+</script>
+
+{% endif %}
+
+</body>
+
+</html>

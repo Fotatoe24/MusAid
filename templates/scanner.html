@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MusAid Scanner</title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background: #f5f5f5;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .btn-camera {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-camera:hover {
+            background: #45a049;
+            transform: scale(1.02);
+        }
+
+        .btn-upload {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-upload:hover {
+            background: #1976D2;
+            transform: scale(1.02);
+        }
+
+        .btn-back {
+            background: #666;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            display: inline-block;
+            margin-top: 20px;
+        }
+
+        .btn-back:hover {
+            background: #555;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .status-message {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .status-message.success {
+            display: block;
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-message.error {
+            display: block;
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-message.info {
+            display: block;
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        /* =====================================================
+           DOCUMENT-SCANNER CAMERA
+           ===================================================== */
+
+        .camera-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.96);
+            z-index: 9999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            box-sizing: border-box;
+        }
+
+        .camera-overlay.active {
+            display: flex;
+        }
+
+        .camera-title {
+            color: white;
+            font-size: 17px;
+            margin-bottom: 10px;
+        }
+
+        .camera-hint {
+            color: #ddd;
+            font-size: 13px;
+            margin: 8px 0 12px;
+        }
+
+        .camera-stage {
+            position: relative;
+            width: min(95vw, 900px);
+            height: min(72vh, 700px);
+            background: #111;
+            overflow: hidden;
+            border-radius: 12px;
+        }
+
+        #cameraVideo {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            left: 0;
+            top: 0;
+            background: #111;
+        }
+
+        /*
+           The white rectangle is the area that will be cropped.
+           The user positions the paper inside this frame.
+        */
+        #scanFrame {
+            position: absolute;
+            left: 7%;
+            top: 8%;
+            width: 86%;
+            height: 84%;
+            border: 3px solid white;
+            border-radius: 8px;
+            box-sizing: border-box;
+            pointer-events: none;
+            z-index: 3;
+            box-shadow:
+                0 0 0 9999px rgba(0,0,0,0.34),
+                0 0 18px rgba(255,255,255,0.45);
+        }
+
+        .corner {
+            position: absolute;
+            width: 34px;
+            height: 34px;
+            border-color: #4CAF50;
+            border-style: solid;
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        .corner.tl {
+            left: 7%;
+            top: 8%;
+            border-width: 5px 0 0 5px;
+            transform: translate(-1px, -1px);
+        }
+
+        .corner.tr {
+            right: 7%;
+            top: 8%;
+            border-width: 5px 5px 0 0;
+            transform: translate(1px, -1px);
+        }
+
+        .corner.bl {
+            left: 7%;
+            bottom: 8%;
+            border-width: 0 0 5px 5px;
+            transform: translate(-1px, 1px);
+        }
+
+        .corner.br {
+            right: 7%;
+            bottom: 8%;
+            border-width: 0 5px 5px 0;
+            transform: translate(1px, 1px);
+        }
+
+        .camera-controls {
+            margin-top: 14px;
+            display: flex;
+            gap: 12px;
+            width: min(95vw, 620px);
+        }
+
+        .camera-controls button {
+            flex: 1;
+            padding: 14px 18px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .btn-capture {
+            background: #ff4444;
+            color: white;
+        }
+
+        .btn-close-camera {
+            background: #666;
+            color: white;
+        }
+
+        .btn-capture:hover {
+            background: #cc0000;
+        }
+
+        .btn-close-camera:hover {
+            background: #444;
+        }
+
+        /* Preview of the cropped document before upload */
+        .preview-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.96);
+            z-index: 10000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            box-sizing: border-box;
+        }
+
+        .preview-overlay.active {
+            display: flex;
+        }
+
+        #cropPreview {
+            max-width: 95vw;
+            max-height: 72vh;
+            object-fit: contain;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .preview-title {
+            color: white;
+            margin-bottom: 10px;
+        }
+
+        .preview-controls {
+            display: flex;
+            gap: 12px;
+            margin-top: 14px;
+            width: min(95vw, 620px);
+        }
+
+        .preview-controls button {
+            flex: 1;
+            padding: 14px 18px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .btn-use-photo {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-retake {
+            background: #666;
+            color: white;
+        }
+
+        @media (max-width: 700px) {
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                padding: 22px 16px;
+            }
+
+            .camera-stage {
+                width: 100%;
+                height: 68vh;
+            }
+
+            #scanFrame {
+    position: absolute;
+
+    width: min(82%, 520px);
+    aspect-ratio: 210 / 297;
+
+    height: auto;
+
+    left: 50%;
+    top: 50%;
+
+    transform: translate(
+        -50%,
+        -50%
+    );
+
+    border: 3px solid white;
+    border-radius: 8px;
+    box-sizing: border-box;
+
+    pointer-events: none;
+    z-index: 3;
+
+    box-shadow:
+        0 0 0 9999px rgba(0,0,0,0.34),
+        0 0 18px rgba(255,255,255,0.45);
+}
+
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>📷 Scan Sheet Music</h1>
+    <p class="subtitle">
+        Take a document-style photo or upload an existing sheet image
+    </p>
+
+    <div class="options">
+
+        <button class="btn btn-camera" id="openCameraBtn">
+            📸 Scan with Camera
+        </button>
+
+        <button class="btn btn-upload" id="uploadBtn">
+            📤 Upload and Scan
+        </button>
+
+        <input
+            type="file"
+            accept="image/*"
+            id="fileInput"
+        >
+    </div>
+
+    <div
+        id="statusMessage"
+        class="status-message"
+    ></div>
+
+    <a
+        href="{{ url_for('home') }}"
+        class="btn-back"
+    >
+        ← Back to Home
+    </a>
+</div>
+
+
+<!-- ======================================================
+     DOCUMENT CAMERA
+     ====================================================== -->
+
+<div
+    class="camera-overlay"
+    id="cameraOverlay"
+>
+    <div class="camera-title">
+        Align the sheet music inside the frame
+    </div>
+
+    <div class="camera-stage" id="cameraStage">
+
+        <video
+            id="cameraVideo"
+            autoplay
+            playsinline
+            muted
+        ></video>
+
+        <div id="scanFrame"></div>
+
+    </div>
+
+    <div class="camera-hint">
+        Keep the page flat, well-lit, and inside the white frame.
+    </div>
+
+    <div class="camera-controls">
+        <button
+            class="btn-capture"
+            id="captureBtn"
+        >
+            📸 Capture
+        </button>
+
+        <button
+            class="btn-close-camera"
+            id="closeCameraBtn"
+        >
+            ✕ Close
+        </button>
+    </div>
+</div>
+
+
+<!-- ======================================================
+     CROPPED PREVIEW
+     ====================================================== -->
+
+<div
+    class="preview-overlay"
+    id="previewOverlay"
+>
+    <div class="preview-title">
+        Cropped sheet preview
+    </div>
+
+    <img
+        id="cropPreview"
+        alt="Cropped sheet preview"
+    >
+
+    <div class="preview-controls">
+
+        <button
+            class="btn-retake"
+            id="retakeBtn"
+        >
+            ↻ Retake
+        </button>
+
+        <button
+            class="btn-use-photo"
+            id="usePhotoBtn"
+        >
+            ✓ Use Photo
+        </button>
+
+    </div>
+</div>
+
+
+<script>
+    const openCameraBtn =
+        document.getElementById(
+            'openCameraBtn'
+        );
+
+    const uploadBtn =
+        document.getElementById(
+            'uploadBtn'
+        );
+
+    const fileInput =
+        document.getElementById(
+            'fileInput'
+        );
+
+    const statusMessage =
+        document.getElementById(
+            'statusMessage'
+        );
+
+    const cameraOverlay =
+        document.getElementById(
+            'cameraOverlay'
+        );
+
+    const cameraStage =
+        document.getElementById(
+            'cameraStage'
+        );
+
+    const cameraVideo =
+        document.getElementById(
+            'cameraVideo'
+        );
+
+    const scanFrame =
+        document.getElementById(
+            'scanFrame'
+        );
+
+    const captureBtn =
+        document.getElementById(
+            'captureBtn'
+        );
+
+    const closeCameraBtn =
+        document.getElementById(
+            'closeCameraBtn'
+        );
+
+    const previewOverlay =
+        document.getElementById(
+            'previewOverlay'
+        );
+
+    const cropPreview =
+        document.getElementById(
+            'cropPreview'
+        );
+
+    const retakeBtn =
+        document.getElementById(
+            'retakeBtn'
+        );
+
+    const usePhotoBtn =
+        document.getElementById(
+            'usePhotoBtn'
+        );
+
+    let mediaStream = null;
+    let capturedBlob = null;
+
+
+    function showStatus(
+        message,
+        type
+    ) {
+        statusMessage.textContent =
+            message;
+
+        statusMessage.className =
+            'status-message ' + type;
+
+        statusMessage.style.display =
+            'block';
+
+        setTimeout(() => {
+            statusMessage.style.display =
+                'none';
+        }, 5000);
+    }
+
+
+    // ======================================================
+    // DEVICE CHECK
+    // ======================================================
+
+    function isMobileOrTablet() {
+        return (
+            /Android|iPhone|iPad|iPod/i
+                .test(
+                    navigator.userAgent
+                )
+            ||
+            (
+                navigator.maxTouchPoints > 1
+                &&
+                window.innerWidth <= 1366
+            )
+        );
+    }
+
+
+    // ======================================================
+    // CAMERA
+    // ======================================================
+
+    async function openCamera() {
+
+        try {
+
+            showStatus(
+                '📷 Opening rear camera...',
+                'info'
+            );
+
+            /*
+               Browser camera preview requires a secure context.
+               localhost is allowed, but phones opening a LAN HTTP
+               address may be blocked. The fallback below uses the
+               device's native camera/file picker instead.
+            */
+            if (
+                !navigator.mediaDevices
+                ||
+                !navigator.mediaDevices.getUserMedia
+            ) {
+                fallbackCamera();
+                return;
+            }
+
+            const constraints = {
+                audio: false,
+
+                video: {
+                    facingMode: {
+                        ideal: 'environment'
+                    },
+
+                    width: {
+                        ideal: 1920
+                    },
+
+                    height: {
+                        ideal: 1080
+                    }
+                }
+            };
+
+            mediaStream =
+                await navigator.mediaDevices
+                    .getUserMedia(
+                        constraints
+                    );
+
+            cameraVideo.srcObject =
+                mediaStream;
+
+            await cameraVideo.play();
+
+            cameraOverlay.classList.add(
+                'active'
+            );
+
+            showStatus(
+                '📄 Align the music sheet inside the frame.',
+                'success'
+            );
+
+        } catch (error) {
+
+            console.error(
+                'Camera error:',
+                error
+            );
+
+            showStatus(
+                '⚠️ Browser camera unavailable. Opening device camera instead.',
+                'info'
+            );
+
+            fallbackCamera();
+        }
+    }
+
+
+    function fallbackCamera() {
+
+        closeCamera();
+
+        const tempInput =
+            document.createElement(
+                'input'
+            );
+
+        tempInput.type = 'file';
+        tempInput.accept = 'image/*';
+        tempInput.capture = 'environment';
+        tempInput.style.display = 'none';
+
+        document.body.appendChild(
+            tempInput
+        );
+
+        tempInput.onchange =
+            function(event) {
+
+                const file =
+                    event.target.files[0];
+
+                if (file) {
+                    uploadFile(
+                        file,
+                        'camera'
+                    );
+                }
+
+                tempInput.remove();
+            };
+
+        tempInput.click();
+    }
+
+
+    // ======================================================
+    // DOCUMENT CROP
+    // ======================================================
+
+    function capturePhoto() {
+
+        if (
+            !mediaStream
+            ||
+            !cameraVideo.videoWidth
+            ||
+            !cameraVideo.videoHeight
+        ) {
+            return;
+        }
+
+        /*
+           The video uses object-fit: contain.
+           Therefore the real camera frame may have black padding
+           around it. We first calculate where the actual video
+           pixels are displayed inside cameraStage.
+        */
+
+        const stageRect =
+            cameraStage.getBoundingClientRect();
+
+        const frameRect =
+            scanFrame.getBoundingClientRect();
+
+        const videoWidth =
+            cameraVideo.videoWidth;
+
+        const videoHeight =
+            cameraVideo.videoHeight;
+
+        const stageWidth =
+            stageRect.width;
+
+        const stageHeight =
+            stageRect.height;
+
+        const videoAspect =
+            videoWidth / videoHeight;
+
+        const stageAspect =
+            stageWidth / stageHeight;
+
+        let displayedWidth;
+        let displayedHeight;
+        let videoOffsetX;
+        let videoOffsetY;
+
+        if (
+            videoAspect > stageAspect
+        ) {
+            displayedWidth =
+                stageWidth;
+
+            displayedHeight =
+                stageWidth
+                /
+                videoAspect;
+
+            videoOffsetX = 0;
+
+            videoOffsetY =
+                (
+                    stageHeight
+                    -
+                    displayedHeight
+                )
+                /
+                2;
+
+        } else {
+
+            displayedHeight =
+                stageHeight;
+
+            displayedWidth =
+                stageHeight
+                *
+                videoAspect;
+
+            videoOffsetY = 0;
+
+            videoOffsetX =
+                (
+                    stageWidth
+                    -
+                    displayedWidth
+                )
+                /
+                2;
+        }
+
+        const frameLeftInStage =
+            frameRect.left
+            -
+            stageRect.left;
+
+        const frameTopInStage =
+            frameRect.top
+            -
+            stageRect.top;
+
+        /*
+           Convert visible frame coordinates into original
+           camera-pixel coordinates.
+        */
+
+        let sourceX =
+            (
+                frameLeftInStage
+                -
+                videoOffsetX
+            )
+            /
+            displayedWidth
+            *
+            videoWidth;
+
+        let sourceY =
+            (
+                frameTopInStage
+                -
+                videoOffsetY
+            )
+            /
+            displayedHeight
+            *
+            videoHeight;
+
+        let sourceWidth =
+            frameRect.width
+            /
+            displayedWidth
+            *
+            videoWidth;
+
+        let sourceHeight =
+            frameRect.height
+            /
+            displayedHeight
+            *
+            videoHeight;
+
+            // ======================================================
+// ADD SAFE DOCUMENT MARGIN
+// ======================================================
+//
+// Keep a small amount outside the white frame so important
+// symbols such as treble/bass clefs are not cut at the edge.
+//
+
+const cropPaddingX =
+    sourceWidth * 0.05;
+
+const cropPaddingY =
+    sourceHeight * 0.03;
+
+sourceX -= cropPaddingX;
+sourceY -= cropPaddingY;
+
+sourceWidth +=
+    cropPaddingX * 2;
+
+sourceHeight +=
+    cropPaddingY * 2;
+
+        // Keep crop inside the real camera frame.
+        sourceX = Math.max(
+            0,
+            sourceX
+        );
+
+        sourceY = Math.max(
+            0,
+            sourceY
+        );
+
+        sourceWidth = Math.min(
+            videoWidth - sourceX,
+            sourceWidth
+        );
+
+        sourceHeight = Math.min(
+            videoHeight - sourceY,
+            sourceHeight
+        );
+
+        if (
+            sourceWidth <= 0
+            ||
+            sourceHeight <= 0
+        ) {
+            showStatus(
+                '❌ Could not crop the document. Please try again.',
+                'error'
+            );
+            return;
+        }
+
+        const canvas =
+            document.createElement(
+                'canvas'
+            );
+
+        // Normalize captured document size so camera photos
+// behave more like normal uploaded sheet images.
+
+const NORMALIZED_WIDTH = 1600;
+
+const aspectRatio =
+    sourceHeight
+    /
+    sourceWidth;
+
+canvas.width =
+    NORMALIZED_WIDTH;
+
+canvas.height =
+    Math.round(
+        NORMALIZED_WIDTH
+        *
+        aspectRatio
+    );
+
+        const context =
+            canvas.getContext(
+                '2d'
+            );
+
+        context.imageSmoothingEnabled =
+            true;
+
+        context.imageSmoothingQuality =
+            'high';
+
+        context.drawImage(
+            cameraVideo,
+
+            sourceX,
+            sourceY,
+            sourceWidth,
+            sourceHeight,
+
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        canvas.toBlob(
+            function(blob) {
+
+                if (!blob) {
+
+                    showStatus(
+                        '❌ Could not create captured image.',
+                        'error'
+                    );
+
+                    return;
+                }
+
+                capturedBlob =
+                    blob;
+
+                cropPreview.src =
+                    URL.createObjectURL(
+                        blob
+                    );
+
+                cameraOverlay.classList.remove(
+                    'active'
+                );
+
+                previewOverlay.classList.add(
+                    'active'
+                );
+
+            },
+
+            'image/jpeg',
+            0.95
+        );
+    }
+
+
+    function retakePhoto() {
+
+        capturedBlob = null;
+
+        previewOverlay.classList.remove(
+            'active'
+        );
+
+        cameraOverlay.classList.add(
+            'active'
+        );
+    }
+
+function useCapturedPhoto() {
+
+        if (!capturedBlob) {
+            return;
+        }
+
+        const file =
+            new File(
+                [capturedBlob],
+                'musaid_scanned_sheet.jpg',
+                {
+                    type:
+                        'image/jpeg'
+                }
+            );
+
+        previewOverlay.classList.remove(
+            'active'
+        );
+
+        closeCamera();
+
+        showStatus(
+            '📄 Camera sheet cropped. Uploading...',
+            'success'
+        );
+
+        uploadFile(
+            file,
+            'camera'
+        );
+    }
+
+
+    function closeCamera() {
+
+        if (mediaStream) {
+
+            mediaStream
+                .getTracks()
+                .forEach(
+                    track =>
+                        track.stop()
+                );
+
+            mediaStream = null;
+        }
+
+        cameraVideo.srcObject =
+            null;
+
+        cameraOverlay.classList.remove(
+            'active'
+        );
+    }
+
+
+    function uploadFile(
+        file,
+        sourceType = 'upload'
+    ) {
+
+        const formData =
+            new FormData();
+
+        formData.append(
+            'sheet_music',
+            file
+        );
+
+        formData.append(
+            'source_type',
+            sourceType
+        );
+
+        showStatus(
+            sourceType === 'camera'
+                ? '⏳ Processing camera scan...'
+                : '⏳ Processing uploaded sheet...',
+            'info'
+        );
+
+        fetch(
+            '/upload',
+            {
+                method:
+                    'POST',
+
+                body:
+                    formData
+            }
+        )
+        .then(
+            response => {
+
+                if (
+                    response.redirected
+                ) {
+
+                    window.location.href =
+                        response.url;
+
+                    return null;
+                }
+
+                return response.text();
+            }
+        )
+        .then(
+            data => {
+
+                if (!data) {
+                    return;
+                }
+
+                if (
+                    data.includes(
+                        'No image uploaded'
+                    )
+                    ||
+                    data.includes(
+                        'No selected image'
+                    )
+                ) {
+
+                    showStatus(
+                        '❌ ' + data,
+                        'error'
+                    );
+
+                } else {
+
+                    window.location.href =
+                        "{{ url_for('loading') }}";
+                }
+            }
+        )
+        .catch(
+            error => {
+
+                console.error(
+                    'Upload error:',
+                    error
+                );
+
+                showStatus(
+                    '❌ Error uploading image: '
+                    +
+                    error,
+                    'error'
+                );
+            }
+        );
+    }
+
+
+    // ======================================================
+    // EVENTS
+    // ======================================================
+
+    // PROTECTED NORMAL-UPLOAD BUTTON
+    uploadBtn.addEventListener(
+        'click',
+        function() {
+
+            fileInput.value = '';
+
+            fileInput.click();
+        }
+    );
+
+    fileInput.addEventListener(
+        'change',
+        function(event) {
+
+            const file =
+                event.target.files[0];
+
+            if (!file) {
+                return;
+            }
+
+            uploadFile(
+                file,
+                'upload'
+            );
+
+            fileInput.value = '';
+        }
+    );
+
+    // ======================================================
+    // EVENTS
+    // ======================================================
+
+    openCameraBtn.addEventListener(
+        'click',
+        openCamera
+    );
+
+    captureBtn.addEventListener(
+        'click',
+        capturePhoto
+    );
+
+    closeCameraBtn.addEventListener(
+        'click',
+        closeCamera
+    );
+
+    retakeBtn.addEventListener(
+        'click',
+        retakePhoto
+    );
+
+    usePhotoBtn.addEventListener(
+        'click',
+        useCapturedPhoto
+    );
+
+    document.addEventListener(
+        'keydown',
+        function(event) {
+
+            if (
+                event.key === 'Escape'
+            ) {
+
+                if (
+                    previewOverlay.classList
+                        .contains(
+                            'active'
+                        )
+                ) {
+
+                    previewOverlay.classList.remove(
+                        'active'
+                    );
+
+                    cameraOverlay.classList.add(
+                        'active'
+                    );
+
+                } else if (
+                    cameraOverlay.classList
+                        .contains(
+                            'active'
+                        )
+                ) {
+
+                    closeCamera();
+                }
+            }
+        }
+    );
+
+
+    if (
+        isMobileOrTablet()
+    ) {
+
+        setTimeout(
+            () => {
+
+                showStatus(
+                    '📱 For best results, use the rear camera and keep the full sheet inside the frame.',
+                    'info'
+                );
+
+            },
+            1000
+        );
+    }
+
+</script>
+
+</body>
+</html>

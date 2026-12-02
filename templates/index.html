@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MusAid - Read and hear your sheet music</title>
+    <meta name="description" content="Upload a photo of sheet music and MusAid's AI names every note and lets you hear it on piano, violin or guitar.">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- ===================== NAVIGATION ===================== -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-inner">
+            <a href="#home" class="logo" aria-label="MusAid home">
+                <img src="{{ url_for('static', filename='images/musaid-logo.png') }}" alt="" class="logo-img">
+                <span>MusAid</span>
+            </a>
+
+            <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navMenu">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="#home" class="active">Home</a></li>
+                <li><a href="#scanner">Scan</a></li>
+                <li><a href="#how">How it works</a></li>
+                <li><a href="#about">About</a></li>
+                <li class="nav-cta"><a href="#scanner" class="btn btn-primary btn-sm">Upload sheet</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- ===================== HERO ===================== -->
+    <section id="home" class="hero-section">
+        <div class="hero-background" aria-hidden="true"></div>
+
+        <div class="hero-content">
+            <p class="hero-badge"><span class="hero-badge-dot"></span> AI-powered sheet music reader</p>
+
+            <h1>Scan. Recognize. <span class="accent">Play.</span></h1>
+
+            <div class="hero-actions">
+                <button type="button" class="btn btn-light" id="pickInstrumentBtn">🎵 Pick an Instrument</button>
+            </div>
+
+            <p class="hero-instrument-note">
+                Sound: <strong class="js-instrument-name">Piano</strong>
+            </p>
+        </div>
+
+        <a href="#scanner" class="scroll-cue" aria-label="Scroll to the scanner"></a>
+    </section>
+
+    <!-- ===================== SCANNER ===================== -->
+    <section id="scanner" class="scanner-section">
+        <div class="container">
+            <div class="section-head">
+                <span class="section-eyebrow">Scanner</span>
+                <h2>Scan your music</h2>
+                <p class="section-subtitle">Drop in a sheet and get every note named and playable in seconds.</p>
+            </div>
+
+            <div class="scanner-layout">
+
+                <!-- Upload / drop zone -->
+                <div
+                    class="upload-drop-zone"
+                    id="uploadDropZone"
+                    role="button"
+                    tabindex="0"
+                    aria-label="Upload a sheet music image"
+                >
+                    <div class="upload-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 16V4"/>
+                            <path d="M7 9l5-5 5 5"/>
+                            <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+                        </svg>
+                    </div>
+                    <h3>Upload Image</h3>
+                    <p class="drop-zone-text">Drag &amp; drop your sheet music here, or click to choose an image</p>
+                    <span class="btn btn-primary">Choose image</span>
+                    <p class="upload-formats">PNG, JPG, WEBP or GIF · up to 20 MB</p>
+                    <p class="upload-error" id="uploadError" role="alert" hidden></p>
+                    <input type="file" id="fileInput" accept="image/*" hidden>
+                </div>
+
+                <!-- Camera option is hidden for now. To bring it back, remove "hidden". -->
+                <div class="option-card" onclick="openCamera()" hidden>
+                    <h3>📸 Open Camera</h3>
+                    <p>Capture sheet music using your device camera</p>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== HOW IT WORKS ===================== -->
+    <section id="how" class="how-section">
+        <div class="container">
+            <div class="section-head">
+                <span class="section-eyebrow">How it works</span>
+                <h2>From paper to sound in three steps</h2>
+            </div>
+
+            <div class="steps-grid">
+                <div class="step-card">
+                    <span class="step-card-num">1</span>
+                    <div class="step-card-icon">📄</div>
+                    <h3>Upload your sheet</h3>
+                    <p>Drop in a photo or scan of printed sheet music.</p>
+                </div>
+                <div class="step-card">
+                    <span class="step-card-num">2</span>
+                    <div class="step-card-icon">🤖</div>
+                    <h3>AI reads the notes</h3>
+                    <p>MusAid finds the staffs, clefs, key signature and every note on the page.</p>
+                </div>
+                <div class="step-card">
+                    <span class="step-card-num">3</span>
+                    <div class="step-card-icon">🎧</div>
+                    <h3>See and hear them</h3>
+                    <p>Each note is labeled on your sheet. Hover or tap one to hear it played.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== ABOUT ===================== -->
+    <section id="about" class="about-section">
+        <div class="container">
+            <div class="section-head">
+                <span class="section-eyebrow">About</span>
+                <h2>About MusAid</h2>
+                <p class="section-subtitle">MusAid is an AI-powered musical note recognition tool that helps musicians, students, and educators digitize sheet music instantly.</p>
+            </div>
+
+            <div class="features-grid">
+                <div class="feature-item">
+                    <span class="feature-icon">🎯</span>
+                    <h3>Accurate Recognition</h3>
+                    <p>Powered by YOLOv8 for precise note detection, including key signatures and accidentals.</p>
+                </div>
+                <div class="feature-item">
+                    <span class="feature-icon">⚡</span>
+                    <h3>Fast Processing</h3>
+                    <p>Get your labeled sheet back in seconds.</p>
+                </div>
+                <div class="feature-item">
+                    <span class="feature-icon">🎵</span>
+                    <h3>Hear Every Note</h3>
+                    <p>Real piano, violin and classical guitar samples for each pitch.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container footer-inner">
+            <p>&copy; 2026 MusAid. All rights reserved.</p>
+            <a href="#home">Back to top ↑</a>
+        </div>
+    </footer>
+
+    <!-- ===================== OVERLAYS ===================== -->
+
+    <!-- Shown while the image is uploaded and the AI reads it -->
+    <div class="processing-overlay" id="processingOverlay" role="status" aria-live="polite">
+        <div class="processing-card">
+            <div class="processing-sheet" aria-hidden="true">
+                <svg viewBox="0 0 400 96" preserveAspectRatio="none">
+                    <g stroke="#cbb8dc" stroke-width="1.5">
+                        <line x1="0" y1="24" x2="400" y2="24"/>
+                        <line x1="0" y1="36" x2="400" y2="36"/>
+                        <line x1="0" y1="48" x2="400" y2="48"/>
+                        <line x1="0" y1="60" x2="400" y2="60"/>
+                        <line x1="0" y1="72" x2="400" y2="72"/>
+                    </g>
+                    <g fill="#2d1b4e">
+                        <ellipse cx="70"  cy="66" rx="6.5" ry="5" transform="rotate(-20 70 66)"/>
+                        <ellipse cx="140" cy="54" rx="6.5" ry="5" transform="rotate(-20 140 54)"/>
+                        <ellipse cx="210" cy="42" rx="6.5" ry="5" transform="rotate(-20 210 42)"/>
+                        <ellipse cx="280" cy="48" rx="6.5" ry="5" transform="rotate(-20 280 48)"/>
+                        <ellipse cx="350" cy="60" rx="6.5" ry="5" transform="rotate(-20 350 60)"/>
+                    </g>
+                    <g stroke="#2d1b4e" stroke-width="2">
+                        <line x1="76"  y1="66" x2="76"  y2="32"/>
+                        <line x1="146" y1="54" x2="146" y2="20"/>
+                        <line x1="216" y1="42" x2="216" y2="8"/>
+                        <line x1="286" y1="48" x2="286" y2="14"/>
+                        <line x1="356" y1="60" x2="356" y2="26"/>
+                    </g>
+                </svg>
+                <div class="processing-beam"></div>
+            </div>
+            <h2>Reading your music…</h2>
+            <p>AI is detecting the notes. This can take a few seconds.</p>
+            <p class="processing-file" id="processingFile"></p>
+            <div class="processing-bar" aria-hidden="true"><span></span></div>
+        </div>
+    </div>
+
+    <!-- Camera (not used while the camera option is hidden) -->
+    <div class="camera-overlay" id="cameraOverlay">
+        <video id="cameraVideo" autoplay playsinline></video>
+        <div class="camera-controls">
+            <button class="btn-capture" id="captureBtn">📸 Capture</button>
+            <button class="btn-close-camera" id="closeCameraBtn">✕ Close</button>
+        </div>
+    </div>
+
+    <!-- Instrument picker modal -->
+    <div class="instrument-modal-backdrop" id="instrumentModal" role="dialog" aria-modal="true" aria-labelledby="instrumentModalTitle" aria-hidden="true">
+        <div class="instrument-modal">
+            <button type="button" class="instrument-modal-close" id="instrumentModalClose" aria-label="Close">×</button>
+            <h3 id="instrumentModalTitle">Pick an Instrument</h3>
+            <p class="instrument-modal-subtitle">This is the sound your scanned notes will play with.</p>
+            <div class="instrument-picker" id="modalInstrumentPicker" role="radiogroup" aria-label="Instrument">
+                <button type="button" class="instrument-option" role="radio" data-instrument="piano"><span class="emoji">🎹</span> Piano <span class="check"></span></button>
+                <button type="button" class="instrument-option" role="radio" data-instrument="violin"><span class="emoji">🎻</span> Violin <span class="check"></span></button>
+                <button type="button" class="instrument-option" role="radio" data-instrument="classical-guitar"><span class="emoji">🎸</span> Classical Guitar <span class="check"></span></button>
+            </div>
+            <button type="button" class="btn btn-primary instrument-modal-confirm" id="instrumentConfirmBtn">Continue to Scanner</button>
+        </div>
+    </div>
+
+    <script>
+        // ============ NAVIGATION ============
+        const navbar = document.getElementById('navbar');
+        const navToggle = document.getElementById('navToggle');
+        const navMenu = document.getElementById('navMenu');
+
+        function setMenuOpen(open) {
+            navMenu.classList.toggle('active', open);
+            navToggle.classList.toggle('active', open);
+            navbar.classList.toggle('menu-open', open);
+            navToggle.setAttribute('aria-expanded', String(open));
+        }
+
+        navToggle.addEventListener('click', () => {
+            setMenuOpen(!navMenu.classList.contains('active'));
+        });
+
+        navMenu.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => setMenuOpen(false));
+        });
+
+        // Solid navbar once the page is scrolled past the top.
+        function updateNavbar() {
+            navbar.classList.toggle('scrolled', window.scrollY > 40);
+        }
+
+        // Highlight the menu link for the section on screen.
+        const spySections = ['home', 'scanner', 'how', 'about']
+            .map(id => document.getElementById(id));
+        const spyLinks = navMenu.querySelectorAll('li:not(.nav-cta) a');
+
+        function updateScrollSpy() {
+            let current = 'home';
+            spySections.forEach(section => {
+                if (window.scrollY >= section.offsetTop - 120) {
+                    current = section.id;
+                }
+            });
+            spyLinks.forEach(link => {
+                link.classList.toggle('active', link.getAttribute('href') === '#' + current);
+            });
+        }
+
+        window.addEventListener('scroll', () => {
+            updateNavbar();
+            updateScrollSpy();
+        }, { passive: true });
+
+        updateNavbar();
+        updateScrollSpy();
+
+        // ============ INSTRUMENT ============
+        // The choice is saved in the browser and read by the result page.
+        const INSTRUMENT_STORAGE_KEY = 'musaidInstrument';
+        const INSTRUMENT_NAMES = {
+            'piano': 'Piano',
+            'violin': 'Violin',
+            'classical-guitar': 'Classical Guitar'
+        };
+
+        function getSavedInstrument() {
+            try {
+                const saved = localStorage.getItem(INSTRUMENT_STORAGE_KEY);
+                if (saved && INSTRUMENT_NAMES[saved]) return saved;
+            } catch (e) {}
+            return 'piano';
+        }
+
+        function saveInstrument(instrument) {
+            try {
+                localStorage.setItem(INSTRUMENT_STORAGE_KEY, instrument);
+            } catch (e) {}
+            showInstrument(instrument);
+        }
+
+        // Mark the chosen option in a picker (or all pickers).
+        function markPicker(picker, instrument) {
+            picker.querySelectorAll('.instrument-option').forEach(option => {
+                option.setAttribute('aria-checked', String(option.dataset.instrument === instrument));
+            });
+        }
+
+        function showInstrument(instrument) {
+            document.querySelectorAll('.js-instrument-picker').forEach(p => markPicker(p, instrument));
+            document.querySelectorAll('.js-instrument-name').forEach(el => {
+                el.textContent = INSTRUMENT_NAMES[instrument];
+            });
+        }
+
+        // Modal picker: saves on "Continue".
+        const instrumentModal = document.getElementById('instrumentModal');
+        const modalPicker = document.getElementById('modalInstrumentPicker');
+        let pendingInstrument = getSavedInstrument();
+
+        function openInstrumentModal() {
+            pendingInstrument = getSavedInstrument();
+            markPicker(modalPicker, pendingInstrument);
+            instrumentModal.classList.add('show');
+            instrumentModal.setAttribute('aria-hidden', 'false');
+            const selected = modalPicker.querySelector('[aria-checked="true"]');
+            if (selected) selected.focus();
+        }
+
+        function closeInstrumentModal() {
+            instrumentModal.classList.remove('show');
+            instrumentModal.setAttribute('aria-hidden', 'true');
+        }
+
+        modalPicker.querySelectorAll('.instrument-option').forEach(option => {
+            option.addEventListener('click', () => {
+                pendingInstrument = option.dataset.instrument;
+                markPicker(modalPicker, pendingInstrument);
+            });
+        });
+
+        document.getElementById('instrumentConfirmBtn').addEventListener('click', () => {
+            saveInstrument(pendingInstrument);
+            closeInstrumentModal();
+            document.getElementById('scanner').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        document.getElementById('pickInstrumentBtn').addEventListener('click', openInstrumentModal);
+        document.getElementById('instrumentModalClose').addEventListener('click', closeInstrumentModal);
+        instrumentModal.addEventListener('click', e => {
+            if (e.target === instrumentModal) closeInstrumentModal();
+        });
+
+        showInstrument(getSavedInstrument());
+
+        // ============ CAMERA (option hidden for now) ============
+        let mediaStream = null;
+        const cameraOverlay = document.getElementById('cameraOverlay');
+        const cameraVideo = document.getElementById('cameraVideo');
+
+        function openCamera() {
+            navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+            })
+            .then(stream => {
+                mediaStream = stream;
+                cameraVideo.srcObject = stream;
+                cameraOverlay.classList.add('active');
+            })
+            .catch(() => {
+                alert('Unable to access camera. Please grant permissions.');
+            });
+        }
+
+        function capturePhoto() {
+            if (!mediaStream) return;
+            const canvas = document.createElement('canvas');
+            canvas.width = cameraVideo.videoWidth;
+            canvas.height = cameraVideo.videoHeight;
+            canvas.getContext('2d').drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(blob => {
+                const file = new File([blob], 'camera_photo.jpg', { type: 'image/jpeg' });
+                closeCamera();
+                uploadFile(file);
+            }, 'image/jpeg', 0.9);
+        }
+
+        function closeCamera() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            cameraVideo.srcObject = null;
+            cameraOverlay.classList.remove('active');
+        }
+
+        document.getElementById('captureBtn').addEventListener('click', capturePhoto);
+        document.getElementById('closeCameraBtn').addEventListener('click', closeCamera);
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                closeCamera();
+                closeInstrumentModal();
+                setMenuOpen(false);
+            }
+        });
+
+        // ============ UPLOAD ============
+        const MAX_UPLOAD_MB = 20;
+        const fileInput = document.getElementById('fileInput');
+        const uploadDropZone = document.getElementById('uploadDropZone');
+        const dropZoneText = uploadDropZone.querySelector('.drop-zone-text');
+        const DROP_ZONE_DEFAULT_TEXT = dropZoneText.textContent;
+        const uploadError = document.getElementById('uploadError');
+        const processingOverlay = document.getElementById('processingOverlay');
+        const processingFile = document.getElementById('processingFile');
+        let uploading = false;
+
+        function showUploadError(message) {
+            uploadError.textContent = message;
+            uploadError.hidden = !message;
+        }
+
+        function setProcessing(on, fileName) {
+            uploading = on;
+            processingFile.textContent = on && fileName ? fileName : '';
+            processingOverlay.classList.toggle('show', on);
+            document.body.style.overflow = on ? 'hidden' : '';
+        }
+
+        function validateFile(file) {
+            if (!file) return 'No file was selected.';
+            if (!file.type.startsWith('image/')) {
+                return 'That file is not an image. Please choose a PNG, JPG, WEBP or GIF.';
+            }
+            if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+                return 'That image is larger than ' + MAX_UPLOAD_MB + ' MB. Please choose a smaller one.';
+            }
+            return '';
+        }
+
+        function uploadFile(file) {
+            if (uploading) return;
+
+            const problem = validateFile(file);
+            if (problem) {
+                showUploadError(problem);
+                return;
+            }
+
+            showUploadError('');
+            setProcessing(true, file.name);
+
+            const formData = new FormData();
+            formData.append('sheet_music', file);
+
+            fetch('/upload', { method: 'POST', body: formData })
+                .then(response => {
+                    if (response.redirected) {
+                        // Recognition is finished; go straight to the result.
+                        window.location.href = "{{ url_for('result') }}";
+                        return;
+                    }
+                    return response.text().then(text => {
+                        throw new Error(text || 'The server could not read this image.');
+                    });
+                })
+                .catch(error => {
+                    setProcessing(false);
+                    showUploadError(
+                        (error && error.message && error.message.length < 200)
+                            ? error.message
+                            : 'Something went wrong while uploading. Please try again.'
+                    );
+                });
+        }
+
+        // Click or keyboard to choose a file.
+        uploadDropZone.addEventListener('click', () => fileInput.click());
+        uploadDropZone.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInput.click();
+            }
+        });
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files && fileInput.files[0]) {
+                uploadFile(fileInput.files[0]);
+            }
+            fileInput.value = '';
+        });
+
+        // Drag and drop.
+        let dragDepth = 0;
+
+        function hasFiles(e) {
+            return e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+        }
+
+        function resetDropZone() {
+            dragDepth = 0;
+            uploadDropZone.classList.remove('drag-over');
+            dropZoneText.textContent = DROP_ZONE_DEFAULT_TEXT;
+        }
+
+        uploadDropZone.addEventListener('dragenter', e => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            dragDepth++;
+            uploadDropZone.classList.add('drag-over');
+            dropZoneText.textContent = 'Drop the image to scan it';
+        });
+
+        uploadDropZone.addEventListener('dragover', e => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
+
+        uploadDropZone.addEventListener('dragleave', () => {
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0) resetDropZone();
+        });
+
+        uploadDropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            resetDropZone();
+            const file = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (file) uploadFile(file);
+        });
+
+        // Stop the browser from opening an image dropped outside the box.
+        ['dragover', 'drop'].forEach(type => {
+            window.addEventListener(type, e => {
+                if (hasFiles(e) && !uploadDropZone.contains(e.target)) {
+                    e.preventDefault();
+                }
+            });
+        });
+
+        // If the visitor comes back with the Back button, hide the overlay.
+        window.addEventListener('pageshow', () => {
+            setProcessing(false);
+            closeCamera();
+        });
+    </script>
+</body>
+</html>
