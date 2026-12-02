@@ -101,7 +101,7 @@
             border: 2.5px dashed #8a3ffc;
             border-radius: 12px;
             background: rgba(138, 63, 252, 0.10);
-            cursor: pointer;
+            cursor: default;
             pointer-events: auto;
             padding: 0;
             margin: 0;
@@ -127,7 +127,7 @@
             position: absolute;
             border: 0;
             background: transparent;
-            cursor: pointer;
+            cursor: default;
             pointer-events: auto;
             padding: 0;
             margin: 0;
@@ -949,7 +949,7 @@
             font-family: inherit;
             font-size: 0.88rem;
             font-weight: 700;
-            cursor: pointer;
+            cursor: default;
             transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
         }
 
@@ -1169,7 +1169,7 @@
                 <p class="rs-eyebrow">✓ Scan complete</p>
                 <h1>Your sheet is ready</h1>
                 <p class="rs-hero-sub">
-                    Hover over or tap any circled note on the sheet, or any note in the list below, to hear it.
+                    Hover over any circled note on the sheet, or any note in the list below, to hear it.
                 </p>
             </div>
 
@@ -1201,11 +1201,6 @@
                 <button type="button" role="radio" data-instrument="violin">🎻 Violin</button>
                 <button type="button" role="radio" data-instrument="classical-guitar">Classical Guitar</button>
             </div>
-            <label class="rs-switch" id="hover-play-switch">
-                <input type="checkbox" id="hover-play-toggle" checked>
-                <span class="rs-switch-track" aria-hidden="true"></span>
-                Play on hover
-            </label>
             <p class="rs-hover-hint" id="hover-unlock-hint" hidden>
                 Click anywhere on the page once to turn on hover sound.
             </p>
@@ -1286,8 +1281,8 @@
                 </div>
 
                 <p class="rs-legend">
-                    <span class="rs-legend-item"><span class="rs-legend-note"></span> Hover or tap to play a note</span>
-                    <span class="rs-legend-item"><span class="rs-legend-chord"></span> Hover or tap to play a chord</span>
+                    <span class="rs-legend-item"><span class="rs-legend-note"></span> Hover to play a note</span>
+                    <span class="rs-legend-item"><span class="rs-legend-chord"></span> Hover to play a chord</span>
                 </p>
 
             </section>
@@ -1309,7 +1304,7 @@
         <section class="rs-card" id="notes-card" hidden>
             <div class="rs-card-head">
                 <h2 class="rs-card-title">Notes</h2>
-                <p class="rs-card-sub">In reading order, staff by staff. Tap one to hear it.</p>
+                <p class="rs-card-sub">In reading order, staff by staff. Hover over one to hear it.</p>
             </div>
 
             <div class="rs-notes" id="notes-list"></div>
@@ -4757,30 +4752,20 @@ function playRealViolin(
     const HOVER_DELAY_MS =
         90;
 
-    const hoverToggle =
-        document.getElementById(
-            "hover-play-toggle"
-        );
-
     const hoverHint =
         document.getElementById(
             "hover-unlock-hint"
         );
 
-    let hoverPlayEnabled =
+    /* Notes play on hover only. Clicking does nothing, except on
+       touch screens, which have no hover: there a tap plays. */
+    const hoverPlayEnabled =
         true;
 
-    try {
-
-        hoverPlayEnabled =
-            localStorage.getItem(
-                "musaidHoverPlay"
-            )
-            !==
-            "off";
-    }
-
-    catch (error) {}
+    const touchOnlyDevice =
+        window.matchMedia(
+            "(hover: none)"
+        ).matches;
 
     function audioUnlocked() {
 
@@ -4841,35 +4826,6 @@ function playRealViolin(
             );
         }
     );
-
-    if (
-        hoverToggle
-    ) {
-
-        hoverToggle.checked =
-            hoverPlayEnabled;
-
-        hoverToggle.addEventListener(
-            "change",
-            function() {
-
-                hoverPlayEnabled =
-                    hoverToggle.checked;
-
-                try {
-
-                    localStorage.setItem(
-                        "musaidHoverPlay",
-                        hoverPlayEnabled ? "on" : "off"
-                    );
-                }
-
-                catch (error) {}
-
-                updateHoverHint();
-            }
-        );
-    }
 
     updateHoverHint();
 
@@ -4947,12 +4903,19 @@ function playRealViolin(
         }
     }
 
-    /* Click/tap on a note or chord on the sheet: play it right
-       away. If hover just played it, don't play it twice. */
+    /* Tap on a note or chord on a touch screen: play it. With a
+       mouse, clicks do nothing (hover plays the note). */
     function playFromClick(
         element,
         pitches
     ) {
+
+        if (
+            !touchOnlyDevice
+        ) {
+
+            return;
+        }
 
         const lastPlayed =
             Number(
@@ -5270,6 +5233,8 @@ function playRealViolin(
 
                                     if (
                                         !audioEnabledForResult
+                                        ||
+                                        !touchOnlyDevice
                                     ) {
 
                                         return;
@@ -5331,13 +5296,6 @@ function playRealViolin(
 
             if (soundOff) soundOff.hidden = false;
             if (instrumentPicker) instrumentPicker.hidden = true;
-
-            const hoverSwitch =
-                document.getElementById(
-                    "hover-play-switch"
-                );
-
-            if (hoverSwitch) hoverSwitch.hidden = true;
         }
 
         updateHoverHint();
