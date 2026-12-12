@@ -1230,8 +1230,9 @@
 
                         <a
                             class="rs-btn rs-btn-ghost rs-btn-sm"
+                            id="download-sheet"
                             href="{{ url_for('serve_output', filename=result.annotated_image) }}"
-                            download
+                            download="musaid-{{ result.sheet_name or 'sheet' }}.png"
                         >⬇ Download</a>
                     </div>
                 </div>
@@ -5354,6 +5355,80 @@ function playRealViolin(
 </script>
 
 {% endif %}
+
+<script>
+    /* Download the annotated sheet from memory. With the dev
+       server's self-signed HTTPS certificate, the browser's own
+       download manager refuses to fetch the file ("Check internet
+       connection"), but the page itself can. */
+    (function() {
+
+        const link =
+            document.getElementById(
+                "download-sheet"
+            );
+
+        if (!link) {
+            return;
+        }
+
+        link.addEventListener(
+            "click",
+            async function(event) {
+
+                event.preventDefault();
+
+                const original = link.textContent;
+                link.textContent = "⬇ Saving…";
+
+                try {
+
+                    const response =
+                        await fetch(link.href);
+
+                    if (!response.ok) {
+                        throw new Error(response.status);
+                    }
+
+                    const blobUrl =
+                        URL.createObjectURL(
+                            await response.blob()
+                        );
+
+                    const temp =
+                        document.createElement("a");
+
+                    temp.href = blobUrl;
+                    temp.download =
+                        link.getAttribute("download")
+                        || "musaid-sheet.png";
+
+                    document.body.appendChild(temp);
+                    temp.click();
+                    temp.remove();
+
+                    setTimeout(
+                        function() {
+                            URL.revokeObjectURL(blobUrl);
+                        },
+                        10000
+                    );
+                }
+
+                catch (error) {
+
+                    // Fall back to opening the image so it can be
+                    // saved with right-click → Save image as.
+                    window.open(link.href, "_blank");
+                }
+
+                finally {
+                    link.textContent = original;
+                }
+            }
+        );
+    })();
+</script>
 
 </body>
 

@@ -248,6 +248,12 @@ def upload():
             "success":
                 True,
 
+            # Used for a friendly download file name.
+            "sheet_name":
+                "camera-scan"
+                if source_type == "camera"
+                else os.path.splitext(filename)[0] or "sheet",
+
             "annotated_image":
                 result.get(
                     "annotated_image"
