@@ -5,6 +5,98 @@
 # ============================================================
 
 
+def merge_staff_fragments(
+    staffs,
+    center_tolerance_ratio=1.25
+):
+    """
+    Merges staff detections that belong to the same staff.
+
+    Starting from the most confident box, every other box whose
+    vertical center lies within center_tolerance_ratio x that
+    box's height is treated as a piece of the same staff. The
+    merged staff keeps the vertical position of the most
+    confident box (the pieces are often shifted up or down) and
+    spans the full horizontal range of all its pieces.
+
+    Real staves are separated by at least about one staff
+    height, so separate staves are not merged.
+    """
+
+    remaining = sorted(
+        staffs,
+        key=lambda staff:
+            -float(
+                staff.get(
+                    "confidence",
+                    0
+                )
+            )
+    )
+
+    merged = []
+
+    while remaining:
+
+        best = remaining.pop(0)
+
+        tolerance = (
+            max(float(best["height"]), 1.0)
+            *
+            center_tolerance_ratio
+        )
+
+        pieces = [best]
+        kept = []
+
+        for staff in remaining:
+
+            if (
+                abs(
+                    float(staff["center_y"])
+                    -
+                    float(best["center_y"])
+                )
+                <=
+                tolerance
+            ):
+
+                pieces.append(staff)
+
+            else:
+
+                kept.append(staff)
+
+        remaining = kept
+
+        staff = dict(best)
+
+        staff["x1"] = min(float(piece["x1"]) for piece in pieces)
+        staff["x2"] = max(float(piece["x2"]) for piece in pieces)
+        staff["y1"] = min(float(piece["y1"]) for piece in pieces)
+        staff["y2"] = max(float(piece["y2"]) for piece in pieces)
+        staff["width"] = staff["x2"] - staff["x1"]
+        staff["height"] = staff["y2"] - staff["y1"]
+        staff["center_x"] = (staff["x1"] + staff["x2"]) / 2.0
+        staff["center_y"] = (staff["y1"] + staff["y2"]) / 2.0
+        staff["merged_pieces"] = len(pieces)
+
+        merged.append(staff)
+
+    if len(merged) < len(staffs):
+
+        print(
+            f"Merged {len(staffs)} staff detections "
+            f"into {len(merged)} staves."
+        )
+
+    return sorted(
+        merged,
+        key=lambda staff:
+            staff["center_y"]
+    )
+
+
 def build_staff_groups(detection_result):
     """
     Builds staff groups using one-to-one staff/clef matching.
@@ -123,6 +215,13 @@ def build_staff_groups(detection_result):
         )
 
 
+    # Some models return one staff as several overlapping,
+    # shifted pieces. Merge them so each staff appears once.
+    detected_staffs = merge_staff_fragments(
+        detected_staffs
+    )
+
+
     if not clefs:
 
         raise ValueError(
@@ -141,11 +240,38 @@ def build_staff_groups(detection_result):
     matched_pairs = []
 
 
-    for clef in clefs:
+    # Most confident clefs first. A clef whose nearest staff
+    # already has a clef is a duplicate detection of that clef
+    # (or a stray mark), so it must not claim another staff.
+    for clef in sorted(
+        clefs,
+        key=lambda detection:
+            -float(
+                detection.get(
+                    "confidence",
+                    0
+                )
+            )
+    ):
 
         if not unused_staffs:
 
             break
+
+
+        nearest_overall = min(
+            detected_staffs,
+            key=lambda staff:
+                abs(
+                    staff["center_y"]
+                    -
+                    clef["center_y"]
+                )
+        )
+
+        if nearest_overall not in unused_staffs:
+
+            continue
 
 
         nearest_staff = min(

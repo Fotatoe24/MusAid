@@ -96,30 +96,22 @@
          not a separate visible button or circle.
         */
 
+        /*
+           Note and chord hotspots are invisible: the sheet shows
+           only the note names. They still sit over each note so
+           hovering plays it.
+        */
         .chord-hotspot {
             position: absolute;
-            border: 2.5px dashed #8a3ffc;
+            border: 0;
             border-radius: 12px;
-            background: rgba(138, 63, 252, 0.10);
+            background: transparent;
             cursor: default;
             pointer-events: auto;
             padding: 0;
             margin: 0;
             z-index: 5;
             opacity: 1;
-            box-shadow:
-                0 0 0 2px rgba(255, 255, 255, 0.58);
-            transition:
-                transform 0.15s ease,
-                background 0.15s ease,
-                border-color 0.15s ease;
-        }
-
-        .chord-hotspot:hover,
-        .chord-hotspot:focus-visible {
-            transform: scale(1.05);
-            background: rgba(138, 63, 252, 0.22);
-            border-color: #5b13c9;
             outline: none;
         }
 
@@ -136,61 +128,6 @@
             outline: none;
         }
 
-        /*
-           The BUTTON stays larger for easy tapping.
-           This pseudo-element is the only visible part and hugs
-           the detected notehead much more closely.
-        */
-        .note-hotspot::after {
-            content: "";
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: var(--marker-width, 18px);
-            height: var(--marker-height, 14px);
-            transform: translate(-50%, -50%);
-            border: 2px solid #8a3ffc;
-            border-radius: 50%;
-            background: rgba(138, 63, 252, 0.12);
-            box-shadow:
-                0 0 0 1.5px rgba(255, 255, 255, 0.95),
-                0 0 6px rgba(138, 63, 252, 0.55);
-            pointer-events: none;
-            transition:
-                transform 0.15s ease,
-                background 0.15s ease,
-                border-color 0.15s ease;
-        }
-
-        /* Flash while the note is playing */
-        .note-hotspot.playing::after {
-            transform:
-                translate(-50%, -50%)
-                scale(1.35);
-            background: rgba(138, 63, 252, 0.55);
-            border-color: #5b13c9;
-            box-shadow:
-                0 0 0 1.5px rgba(255, 255, 255, 0.95),
-                0 0 16px rgba(138, 63, 252, 1);
-        }
-
-        .chord-hotspot.playing {
-            transform: scale(1.08);
-            background: rgba(138, 63, 252, 0.35);
-            border-color: #5b13c9;
-        }
-
-        .note-hotspot:hover::after,
-        .note-hotspot:focus-visible::after {
-            transform:
-                translate(-50%, -50%)
-                scale(1.25);
-            background: rgba(138, 63, 252, 0.28);
-            border-color: #5b13c9;
-            box-shadow:
-                0 0 0 1.5px rgba(255, 255, 255, 0.95),
-                0 0 12px rgba(138, 63, 252, 0.85);
-        }
 
         /* ====================================================
            CHORD POPUP
@@ -1169,7 +1106,7 @@
                 <p class="rs-eyebrow">✓ Scan complete</p>
                 <h1>Your sheet is ready</h1>
                 <p class="rs-hero-sub">
-                    Hover over any circled note on the sheet, or any note in the list below, to hear it.
+                    Hover over any note on the sheet, or any note in the list below, to hear it.
                 </p>
             </div>
 
@@ -1282,8 +1219,7 @@
                 </div>
 
                 <p class="rs-legend">
-                    <span class="rs-legend-item"><span class="rs-legend-note"></span> Hover to play a note</span>
-                    <span class="rs-legend-item"><span class="rs-legend-chord"></span> Hover to play a chord</span>
+                    <span class="rs-legend-item">🎵 Hover over a note on the sheet to hear it</span>
                 </p>
 
             </section>

@@ -195,11 +195,16 @@ def choose_best_five_lines(
 
 def detect_five_staff_lines(
     grayscale_image,
-    staff_detection
+    staff_detection,
+    spacing_hint=None
 ):
     """
     Detects the five actual staff lines inside and around one
     YOLO staff bounding box.
+
+    spacing_hint: line spacing measured on the other staves of
+    the page. Used when the YOLO box covers only part of the
+    staff, so the spacing guessed from the box is too small.
 
     Falls back to the YOLO staff box if detection fails.
     """
@@ -234,18 +239,45 @@ def detect_five_staff_lines(
         staff_detection["y2"]
     )
 
-    staff_height = max(
-        staff_y2 - staff_y1,
-        4.0
-    )
-
-    expected_spacing = (
-        staff_height / 4.0
-    )
-
     expected_center = (
         staff_y1 + staff_y2
     ) / 2.0
+
+    if spacing_hint:
+
+        # Search an area as tall as a full staff with the
+        # page's real spacing, around the partial box.
+        staff_height = max(
+            staff_y2 - staff_y1,
+            float(spacing_hint) * 4.0
+        )
+
+        staff_y1 = min(
+            staff_y1,
+            expected_center - staff_height / 2.0
+        )
+
+        staff_y2 = max(
+            staff_y2,
+            expected_center + staff_height / 2.0
+        )
+
+        staff_height = staff_y2 - staff_y1
+
+        expected_spacing = float(
+            spacing_hint
+        )
+
+    else:
+
+        staff_height = max(
+            staff_y2 - staff_y1,
+            4.0
+        )
+
+        expected_spacing = (
+            staff_height / 4.0
+        )
 
     margin_y = int(
         round(
@@ -844,6 +876,68 @@ def recognize_pitches(
     raw_notehead_count = 0
     cleaned_notehead_count = 0
 
+    # First find the staff lines of every staff. If some staves
+    # fail (their YOLO box covers only part of the staff), retry
+    # them using the line spacing measured on the others.
+    line_info_by_staff = {}
+
+    for group in group_result["groups"]:
+
+        if group["clef"] is None:
+            continue
+
+        line_info_by_staff[
+            group["staff_number"]
+        ] = detect_five_staff_lines(
+            grayscale_image=
+                grayscale_image,
+            staff_detection=
+                group["staff"]
+        )
+
+    measured_spacings = [
+        float(info["spacing"])
+        for info in line_info_by_staff.values()
+        if info["source"] == "Detected Staff Lines"
+    ]
+
+    if measured_spacings:
+
+        page_spacing = float(
+            np.median(measured_spacings)
+        )
+
+        for group in group_result["groups"]:
+
+            info = line_info_by_staff.get(
+                group["staff_number"]
+            )
+
+            if (
+                info is None
+                or info["source"] == "Detected Staff Lines"
+            ):
+                continue
+
+            retry = detect_five_staff_lines(
+                grayscale_image=
+                    grayscale_image,
+                staff_detection=
+                    group["staff"],
+                spacing_hint=
+                    page_spacing
+            )
+
+            if retry["source"] == "Detected Staff Lines":
+
+                retry["source"] = (
+                    "Detected Staff Lines (page spacing)"
+                )
+
+                line_info_by_staff[
+                    group["staff_number"]
+                ] = retry
+
     for group in group_result["groups"]:
         staff_number = (
             group["staff_number"]
@@ -856,12 +950,9 @@ def recognize_pitches(
             continue
 
         staff_line_info = (
-            detect_five_staff_lines(
-                grayscale_image=
-                    grayscale_image,
-                staff_detection=
-                    staff
-            )
+            line_info_by_staff[
+                staff_number
+            ]
         )
 
         staff_lines = (
