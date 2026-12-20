@@ -66,62 +66,192 @@ os.makedirs(
 
 
 # ============================================================
-# LOAD YOLO MODEL
+# LOAD YOLO MODELS
 # ============================================================
+#
+# MusAid ships three YOLOv8n models, all trained for 80 epochs
+# with the same 136 classes. The user picks one on the home
+# page. Each model is loaded the first time it is used and
+# then kept in memory.
+#
+# A model is offered only if its file is in the models folder.
+# The original models/best.pt is kept as a fallback, so the
+# app still works before the three new files are added.
 
-model = None
+MODEL_CHOICES = {
 
-MODEL_PATH = os.path.join(
-    MODEL_FOLDER,
-    "best.pt"
-)
+    "printed": {
+        "label": "Printed",
+        "description": "Best for printed or typeset sheet music.",
+        "file": "A_printed_best.pt"
+    },
+
+    "handwritten": {
+        "label": "Handwritten",
+        "description": "Best for handwritten sheet music.",
+        "file": "B_handwritten_best.pt"
+    },
+
+    "unified": {
+        "label": "Unified",
+        "description": "Trained on printed and handwritten together.",
+        "file": "C_unified_best.pt"
+    },
+
+    "original": {
+        "label": "Original",
+        "description": "The first MusAid model (models/best.pt).",
+        "file": "best.pt"
+    }
+}
+
+# The first available one in this order is the default.
+# Printed scored best on its test set.
+DEFAULT_MODEL_ORDER = [
+    "printed",
+    "unified",
+    "handwritten",
+    "original"
+]
+
+loaded_models = {}
 
 
-def load_model():
+def model_path(
+    model_key
+):
 
-    global model
+    return os.path.join(
+        MODEL_FOLDER,
+        MODEL_CHOICES[model_key]["file"]
+    )
+
+
+def available_model_keys():
+    """
+    Models whose weight file exists. The original best.pt is
+    only offered when none of the three new models is there.
+    """
+
+    keys = [
+        key
+        for key in MODEL_CHOICES
+        if key != "original"
+        and os.path.exists(model_path(key))
+    ]
+
+    if (
+        not keys
+        and os.path.exists(model_path("original"))
+    ):
+
+        keys = ["original"]
+
+    return keys
+
+
+def default_model_key():
+
+    available = available_model_keys()
+
+    for key in DEFAULT_MODEL_ORDER:
+
+        if key in available:
+
+            return key
+
+    return None
+
+
+def resolve_model_key(
+    requested_key
+):
+    """
+    Turns whatever the browser sent into a model key that
+    exists, falling back to the default.
+    """
+
+    key = str(
+        requested_key or ""
+    ).strip().lower()
+
+    if key in available_model_keys():
+
+        return key
+
+    return default_model_key()
+
+
+def get_model(
+    model_key
+):
+    """
+    Returns the loaded YOLO model for model_key, loading it
+    the first time. Returns None if it can't be loaded.
+    """
+
+    if model_key is None:
+
+        return None
+
+    if model_key in loaded_models:
+
+        return loaded_models[model_key]
+
+    path = model_path(model_key)
 
     try:
 
-        if not os.path.exists(
-            MODEL_PATH
-        ):
+        if not os.path.exists(path):
 
             print(
-                f"❌ Model not found: "
-                f"{MODEL_PATH}"
+                f"❌ Model not found: {path}"
             )
 
-            model = None
-            return False
+            return None
 
         print(
-            f"🔄 Loading model from: "
-            f"{MODEL_PATH}"
+            f"🔄 Loading {model_key} model from: {path}"
         )
 
-        model = YOLO(
-            MODEL_PATH
+        loaded_models[model_key] = YOLO(
+            path
         )
 
         print(
-            "✅ MusAid YOLO model loaded."
+            f"✅ MusAid {model_key} model loaded."
         )
 
-        return True
+        return loaded_models[model_key]
 
     except Exception as error:
 
         print(
-            f"❌ Model loading error: "
-            f"{error}"
+            f"❌ Model loading error ({model_key}): {error}"
         )
 
-        model = None
-        return False
+        return None
 
 
-load_model()
+def model_options():
+    """
+    The model list the home page shows.
+    """
+
+    return [
+        {
+            "key": key,
+            "label": MODEL_CHOICES[key]["label"],
+            "description": MODEL_CHOICES[key]["description"]
+        }
+        for key in available_model_keys()
+    ]
+
+
+# Load the default model at start-up so the first scan is fast.
+get_model(
+    default_model_key()
+)
 
 
 # ============================================================
@@ -132,7 +262,9 @@ load_model()
 def home():
 
     return render_template(
-        "index.html"
+        "index.html",
+        model_options=model_options(),
+        default_model=default_model_key()
     )
 
 
@@ -199,6 +331,17 @@ def upload():
         source_type
     )
 
+    model_key = resolve_model_key(
+        request.form.get(
+            "model"
+        )
+    )
+
+    print(
+        "🧠 Model:",
+        model_key
+    )
+
     filename = secure_filename(
         image_file.filename
     )
@@ -232,7 +375,10 @@ def upload():
             image_path,
 
         source_type=
-            source_type
+            source_type,
+
+        model_key=
+            model_key
     )
 
     # ========================================================
@@ -456,9 +602,26 @@ def serve_upload(
 )
 def model_status():
 
+    lines = [
+        f"Default model: {default_model_key()}"
+    ]
+
+    for key in MODEL_CHOICES:
+
+        state = (
+            "loaded" if key in loaded_models
+            else "available" if os.path.exists(model_path(key))
+            else "missing"
+        )
+
+        lines.append(
+            f"{key} ({MODEL_CHOICES[key]['file']}): {state}"
+        )
+
     return (
-        f"Model loaded: "
-        f"{model is not None}"
+        "\n".join(lines),
+        200,
+        {"Content-Type": "text/plain; charset=utf-8"}
     )
 
 
@@ -4795,10 +4958,17 @@ def save_result_json(
 
 def process_sheet_music(
     image_path,
-    source_type="upload"
+    source_type="upload",
+    model_key=None
 ):
 
-    global model
+    if model_key is None:
+
+        model_key = default_model_key()
+
+    model = get_model(
+        model_key
+    )
 
     print()
 
@@ -5780,7 +5950,8 @@ def process_sheet_music(
                 ),
 
             "model_used":
-                "YOLOv8 + MusAid OMR"
+                f"YOLOv8 + MusAid OMR "
+                f"({MODEL_CHOICES[model_key]['label']} model)"
         }
 
     except Exception as error:
@@ -5828,12 +5999,17 @@ if __name__ == "__main__":
     )
 
     print(
-        "📊 Model status:",
+        "📊 Default model:",
         (
-            "✅ Loaded"
-            if model is not None
+            f"✅ {default_model_key()}"
+            if default_model_key() in loaded_models
             else "❌ Not loaded"
         )
+    )
+
+    print(
+        "📊 Models available:",
+        ", ".join(available_model_keys()) or "none"
     )
 
     print(

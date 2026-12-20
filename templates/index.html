@@ -66,6 +66,22 @@
 
             <div class="scanner-layout">
 
+                <!-- Model picker: one option per weight file in models/ -->
+                {% if model_options|length > 1 %}
+                <fieldset class="model-picker" id="modelPicker">
+                    <legend>Recognition model</legend>
+                    <div class="model-picker-options">
+                        {% for option in model_options %}
+                        <label class="model-option">
+                            <input type="radio" name="model" value="{{ option.key }}" {% if option.key == default_model %}checked{% endif %}>
+                            <span class="model-option-label">{{ option.label }}</span>
+                            <span class="model-option-desc">{{ option.description }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                {% endif %}
+
                 <!-- Upload / drop zone -->
                 <div
                     class="upload-drop-zone"
@@ -411,6 +427,25 @@
 
         // ============ UPLOAD ============
         const MAX_UPLOAD_MB = 20;
+
+        // Remember the chosen recognition model between visits.
+        const MODEL_STORAGE_KEY = 'musaid-model';
+        const modelInputs = document.querySelectorAll('#modelPicker input[name="model"]');
+
+        function selectedModel() {
+            const checked = document.querySelector('#modelPicker input[name="model"]:checked');
+            return checked ? checked.value : '';
+        }
+
+        try {
+            const savedModel = localStorage.getItem(MODEL_STORAGE_KEY);
+            modelInputs.forEach(input => {
+                if (input.value === savedModel) input.checked = true;
+                input.addEventListener('change', () => {
+                    try { localStorage.setItem(MODEL_STORAGE_KEY, input.value); } catch (e) {}
+                });
+            });
+        } catch (e) {}
         const fileInput = document.getElementById('fileInput');
         const uploadDropZone = document.getElementById('uploadDropZone');
         const dropZoneText = uploadDropZone.querySelector('.drop-zone-text');
@@ -457,6 +492,8 @@
 
             const formData = new FormData();
             formData.append('sheet_music', file);
+            const chosenModel = selectedModel();
+            if (chosenModel) formData.append('model', chosenModel);
 
             fetch('/upload', { method: 'POST', body: formData })
                 .then(response => {

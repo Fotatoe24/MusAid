@@ -402,6 +402,69 @@ section {
     margin: 0 auto;
 }
 
+/* Recognition model picker */
+.model-picker {
+    margin: 0 0 20px;
+    padding: 0;
+    border: 0;
+}
+
+.model-picker legend {
+    margin-bottom: 10px;
+    color: var(--ink);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.model-picker-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+}
+
+.model-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.model-option:hover {
+    border-color: #c9b2de;
+}
+
+.model-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.model-option-label {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.model-option-desc {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.model-option:has(input:checked) {
+    border-color: var(--violet);
+    background: #f8f3fd;
+}
+
+.model-option:has(input:focus-visible) {
+    outline: 2px solid var(--bright);
+    outline-offset: 2px;
+}
+
 .upload-drop-zone {
     position: relative;
     display: flex;
